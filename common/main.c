@@ -9,6 +9,9 @@
 #include "test.h" /* Test_SetStop: a +test run ends with its parent too */
 
 #include <SDL2/SDL.h>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #ifdef __ANDROID__
 #include <SDL2/SDL_system.h>
 #endif
@@ -218,34 +221,6 @@ static void Sys_ShowStartupError(cstring_t message) {
 #include <dirent.h>
 #include <strings.h>
 #endif
-#endif
-
-/* iPad sandbox: the Files-visible Documents directory is both the data import
- * drop point (copy War3.mpq et al via Files/AirDrop) and, lacking XDG, the
- * writable home. $HOME is the sandbox root, so Documents is $HOME/Documents. */
-#if defined(__APPLE__) && (TARGET_OS_IPHONE || TARGET_IPHONE_SIMULATOR)
-static bool Sys_iOSDocumentsDir(string_t out, size_t out_size) {
-    cstring_t home = getenv("HOME");
-    if (!home || !*home) return false;
-    snprintf(out, out_size, "%s/Documents", home);
-    return true;
-}
-
-/* The Documents folder always exists, so FS_AddDataDirectory succeeds even
- * before the user has copied any data in; check for war3.mpq explicitly
- * (any case: the iOS filesystem is case-sensitive). */
-static bool Sys_iOSHasWarcraftArchive(cstring_t dirname) {
-    DIR *dir = opendir(dirname);
-    struct dirent *entry;
-    bool found = false;
-
-    if (!dir) return false;
-    while (!found && (entry = readdir(dir)) != NULL) {
-        found = !strcasecmp(entry->d_name, "war3.mpq");
-    }
-    closedir(dir);
-    return found;
-}
 #endif
 
 /* Anchor the read-only share/ tree at the executable's location so the binary
@@ -766,30 +741,7 @@ int main(int argc, string_t argv[]) {
     Cvar_Set("data", web_data_dir);
 #endif
     cstring_t data_dir = Cvar_String("data", "");
-#if defined(__APPLE__) && (TARGET_OS_IPHONE || TARGET_IPHONE_SIMULATOR)
-    /* iOS has no command line: default to the Files-visible Documents folder
-     * so a user-supplied War3.mpq Tree (Files/AirDrop/USB) just works. The
-     * archived `data` cvar is an absolute container path, and iOS moves the
-     * container on reinstall, so a saved path without war3.mpq is stale. */
-    PATHSTR ios_data_dir = { 0 };
-    if ((!data_dir || !*data_dir || !Sys_iOSHasWarcraftArchive(data_dir)) &&
-        Sys_iOSDocumentsDir(ios_data_dir, sizeof(ios_data_dir))) {
-        Cvar_Set("data", ios_data_dir);
-        data_dir = Cvar_String("data", "");
-        fprintf(stderr, "iOS data directory: %s\n", data_dir);
-    }
-    if (data_dir && *data_dir && !Sys_iOSHasWarcraftArchive(data_dir)) {
-        fprintf(stderr, "No war3.mpq in %s\n", data_dir);
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,
-                                 "Warcraft III data not found",
-                                 "Copy War3.mpq and War3Local.mpq (plus War3x.mpq and "
-                                 "War3xLocal.mpq for The Frozen Throne) into "
-                                 "On My iPad > OpenWarcraft3 using the Files app or "
-                                 "Finder, then relaunch OpenWarcraft3.",
-                                 NULL);
-        return 1;
-    }
-#endif
+    if (!Sys_iOSInitData(&data_dir)) return 1;
 #ifdef _WIN32
     if ((!data_dir || !*data_dir) &&
         Sys_DiscoverWarcraftDataDirectory(discovered_data_dir,

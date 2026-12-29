@@ -1,0 +1,1 @@
+- **The iPad build opens with a launcher.** A diagonal split-screen picks Reign of Chaos or The Frozen Throne (tap to highlight, tap again to play), and a settings panel in the corner shows the game-file status and imports the 1.29.2 MPQ archives on the device. `make ipad-ipa` packages an unsigned IPA for sideloading.

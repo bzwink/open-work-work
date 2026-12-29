@@ -333,6 +333,10 @@ bool R_PostComposite(postComposite_t const *in) {
 
 /* r_gamma over the finished frame: the drawable is copied out and drawn back through the gamma curve. */
 void R_PostGamma(GLuint drawable, size2_t size) {
+#if defined(__IPHONEOS__)
+    (void)drawable; (void)size;
+    return; /* blit out of the iOS drawable blacks the frame */
+#endif
     float const gamma = ri.CvarString ? (float)atof(ri.CvarString("r_gamma", "1")) : 1.0f;
     if (fabsf(gamma - 1.0f) < 0.005f || !size.width || !size.height || !R_PostLoad()) return;
     if (!R_PostTarget(&post.frame, size, false)) return;

@@ -16,5 +16,18 @@ bool CL_MouseOverGameplayUI(void);
 bool CL_PlacementPoint(float x, float y, vec3_t *point);
 bool CL_PlacementPointer(vec2_t *at);
 bool CL_MouseCaptured(void);
+#if defined(__IPHONEOS__)
+void CL_DrawTouchFeedback(void);
+#else
+static inline void CL_DrawTouchFeedback(void) {}
+#endif
+/* Touch overlay (UIKit, packaging/ipad/launcher): group/home actions and
+ * the state it polls to draw itself. */
+void CL_TouchGroupTap(int group);
+void CL_TouchGroupAssign(int group);
+void CL_TouchHomeTap(void);
+void CL_TouchTabTap(void);
+int CL_TouchGroupCount(int group);
+bool CL_TouchOverlayVisible(void);
 
 #endif

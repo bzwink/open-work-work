@@ -60,6 +60,13 @@ def main():
     if wc3_share.is_dir():
         shutil.copytree(wc3_share, target / 'share/warcraft-3', dirs_exist_ok=True)
     shutil.copy2(args.binary, target / 'warcraft3')
+    # Optional local launcher art: game artwork is never committed, so
+    # roc.jpg/tft.jpg are copied only when present on the build machine;
+    # without them the launcher draws gradient stand-ins.
+    for art in ('roc.jpg', 'tft.jpg'):
+        source = root / 'packaging/ipad/launcher' / art
+        if source.is_file():
+            shutil.copy2(source, target / art)
     # Single-size "universal" app icon: actool derives every iPad size from
     # the 1024x1024 source.
     catalog = target.parent / 'AppIcon.xcassets'
@@ -74,9 +81,11 @@ def main():
     partial = target.parent / 'icon-info.plist'
     subprocess.run(['xcrun', '--sdk', args.sdk, 'actool', str(catalog), '--compile', str(target), '--output-partial-info-plist', str(partial), '--app-icon', 'AppIcon', '--target-device', 'ipad', '--minimum-deployment-target', args.minimum, '--platform', args.sdk, '--output-format', 'human-readable-text'], check=True)
     info = plistlib.loads(partial.read_bytes())
-    # NOTE: no UIApplicationSceneManifest here. SDL2 provides its own
-    # UIApplicationDelegate; an Orion-style AXSceneDelegate entry would
-    # hijack scene creation from SDL and break startup.
+    # iOS 27 scene lifecycle (TN3187): apps built with the 27 SDK fail to
+    # launch without a scene manifest, and SDL2 2.32 has no scene
+    # support. OWWSceneDelegate (packaging/ipad/launcher) records the
+    # window scene, attaches SDL's sceneless window to it, and forwards
+    # lifecycle callbacks to SDL's app delegate.
     info.update({
         'CFBundleIdentifier': args.bundle_id,
         'CFBundleExecutable': 'warcraft3',
@@ -99,9 +108,25 @@ def main():
         'LSSupportsOpeningDocumentsInPlace': True,
         'UILaunchScreen': {},
         'UIRequiresFullScreen': True,
+        # iOS Game Mode (prioritized performance, fewer interruptions).
+        'GCSupportsGameMode': True,
+        'UIStatusBarHidden': True,
+        'UIViewControllerBasedStatusBarAppearance': False,
+        'UIApplicationSceneManifest': {
+            'UIApplicationSupportsMultipleScenes': False,
+            'UISceneConfigurations': {
+                'UIWindowSceneSessionRoleApplication': [{
+                    'UISceneConfigurationName': 'Default Configuration',
+                    'UISceneDelegateClassName': 'OWWSceneDelegate',
+                }],
+            },
+        },
         # SDL mouse/trackpad support (iPad pointer, Magic Keyboard trackpad).
         'UIApplicationSupportsIndirectInputEvents': True,
-        'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown', 'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'],
+        # Landscape only: with portrait allowed SDL reports a portrait desktop
+        # mode and the game renders squeezed into part of the screen.
+        'UISupportedInterfaceOrientations': ['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'],
+        'UISupportedInterfaceOrientations~ipad': ['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'],
     })
     (target / 'Info.plist').write_bytes(plistlib.dumps(info))
     (target / 'PkgInfo').write_bytes(b'APPL????')

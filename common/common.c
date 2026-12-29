@@ -2362,6 +2362,13 @@ void Com_Quit(void) {
     Sys_Quit();
 }
 
+/* iOS apps are swiped away, never quit cleanly, so config written only at
+ * shutdown is lost. The scene delegate calls this on backgrounding. */
+void Com_WriteConfig(void) {
+    if (Cvar_Integer("com_frame_limit", 0) <= 0)
+        Cvar_WriteConfig(Cvar_String("config", ""));
+}
+
 /* Quake 2 ends a line over MAX_NUM_ARGVS with Com_Error(ERR_FATAL), which never returns there. This engine's
  * Com_Error prints and returns, so the check fell through and copied every argument past the 65th on beyond com_argv,
  * into the filesystem's archive table, and a scripted run crashed there a moment later. Refuse the line before

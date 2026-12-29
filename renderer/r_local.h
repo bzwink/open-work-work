@@ -48,7 +48,11 @@
 #endif
 
 #define R_Call(func, ...) func(__VA_ARGS__); GetError();
-#define SHADOW_TEXSIZE 2048 // texels per side of the real-time shadow depth map; about 1.5 world units a texel over the
+#if defined(__IPHONEOS__)
+#define SHADOW_TEXSIZE 1024 // iPad: quarter the depth-map fill of desktop; shadows a touch softer
+#else
+#define SHADOW_TEXSIZE 2048
+#endif // texels per side of the real-time shadow depth map; about 1.5 world units a texel over the
                             // default camera's ground area, fine enough for a footman's legs; 16 MB of 32-bit depth
 #define MAX_TEAMS 28 // team colours; TeamColor00-27 as 1.29 ships them: 24 player colours, then the 4 neutral ones
 #define TEAM_NONE UINT32_MAX // renderEntity_t.team of a model nobody owns: its team textures draw plain white

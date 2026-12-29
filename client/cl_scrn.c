@@ -260,6 +260,7 @@ void SCR_DrawScreenField(uint32_t msec) {
             CL_DrawPeers(); /* part of the world: the console's see-through places are black over it */
             SCR_DrawWorldMask();
             if (Cvar_Integer("r_hud", 1)) SCR_DrawLayout();
+            CL_DrawTouchFeedback();
             CL_ReplayDraw();
 #ifndef BZ_TESTS
             /* Games without an authored editor layout retain the generic fallback. */

@@ -7,6 +7,7 @@ built automatically). The default deployment target is iPadOS 16.
 
 ```sh
 make ipad              # device bundle (arm64)
+make ipad-ipa          # unsigned (ad-hoc signed) IPA for sideloading
 make ipad-simulator    # simulator bundle
 make ipad-run          # build, install, launch in an iPad simulator
 make list-devices
@@ -51,24 +52,34 @@ and override `BUILD_DIR` or `ARCH`.
   No `.xcodeproj` is involved at any step.
 - `tools/ipad/bundle.py` assembles the `.app`: project `share/` plus
   `games/warcraft-3/share/` under `Warcraft3.app/share/`, a universal
-  1024x1024 app icon compiled by `actool`, and an `Info.plist` with iPad-only device family,
-  `opengles-3` capability, file-sharing/Documents support, and a launch
-  screen. No `UIApplicationSceneManifest` is set: SDL2
-  provides its own app delegate and a foreign scene delegate would break
-  startup. `tools/ipad/sign.py`, `run_simulator.py`, and `wrap_mac.py` handle
-  signing, simulator deployment, and launching the signed iPad build on macOS.
-- `common/main.c` resolves the iOS home directory to the Files-visible
-  `Documents` folder and defaults `-data` there, so retail MPQs copied via
-  Files, AirDrop, or USB (`War3.mpq`, `War3x.mpq`, …) are picked up with no
-  command line. The read-only `share/` tree resolves beside the executable
-  inside the bundle via the existing `SDL_GetBasePath()` probe.
+  1024x1024 app icon compiled by `actool`, optional local launcher artwork
+  (`packaging/ipad/launcher/roc.jpg`, `tft.jpg` when present on the build
+  machine; never committed), and an `Info.plist` with iPad-only device family,
+  landscape orientations, `opengles-3` capability, Game Mode, file-sharing/Documents
+  support, and a `UIApplicationSceneManifest` wired to `OWWSceneDelegate`
+  (`packaging/ipad/launcher/OWWLauncher.m`) so apps built with the iOS 27 SDK
+  attach SDL2's sceneless window and save settings on backgrounding.
+  `tools/ipad/sign.py`, `run_simulator.py`, and `wrap_mac.py` handle signing,
+  simulator deployment, and launching the signed iPad build on macOS.
+- `common/sys_ios.c` resolves the iOS home directory to the Files-visible
+  `Documents` folder, defaults `-data` there, and runs the UIKit split-screen
+  launcher (`packaging/ipad/launcher/OWWLauncher.m`) before SDL starts, so
+  players pick Reign of Chaos or The Frozen Throne and import MPQs/Maps/Movies
+  directly on the iPad. The read-only `share/` tree resolves beside the
+  executable inside the bundle via the existing `SDL_GetBasePath()` probe.
+- Render scale (50-100%) and sharpening adjust the GL view's
+  `contentScaleFactor` live from Video Options (`OWWSetRenderScale`); offscreen
+  scaled/post targets stay disabled on iOS. Enhanced shadows use a 1024 shadow
+  map and 9-tap PCF on iPadOS (60 FPS at 75% render scale on iPad A16).
 
 ## Game data
 
 Retail Warcraft III data is not bundled (it is gigabytes and license-owned).
-Copy the MPQs into the app's Documents folder — *On My iPad > OpenWarcraft3*
-in Files once installed — using Finder file sharing, AirDrop, or
-`xcrun devicectl` (one file per call):
+Open the app, tap the gear icon in the launcher, and import your 1.29.2 Legacy
+archives (`War3.mpq`, `War3Local.mpq`, `War3x.mpq`, `War3xLocal.mpq`, optional
+`Deprecated.mpq`, plus `Maps` and `Movies` folders — or the entire
+`Warcraft III (Legacy)` folder at once). You can also copy them into
+*On My iPad > OpenWarcraft3* in Files, Finder, AirDrop, or `xcrun devicectl`:
 
 ```sh
 xcrun devicectl device copy to --device <UDID> \
@@ -76,8 +87,7 @@ xcrun devicectl device copy to --device <UDID> \
   --source "/path/to/Warcraft III/War3.mpq" --destination Documents/War3.mpq
 ```
 
-Without `war3.mpq` in Documents the app shows a "Warcraft III data not found"
-alert and exits instead of starting with an empty (black) screen.
+Without `War3.mpq` in Documents the launcher opens straight on the import panel.
 
 ## iOS graphics gotchas (why the renderer changed)
 
@@ -108,14 +118,19 @@ button list) identically to the desktop build.
 
 ## Touch status
 
-SDL translates the first finger to mouse events, so menus, selection, and
-unit orders respond to taps and drags out of the box. Two fingers pan the
-map like the middle-mouse `+pan` drag: the ground under the fingers'
-midpoint follows them, and the second finger cancels the first finger's
-pending click or box selection (`client/cl_input.c`, direct touchscreens
-only). A touch-driven cursor never edge-scrolls (`cl_camera_edge_scroll`
-still applies to a trackpad or mouse). Pinch zoom and the software-keyboard
-flow have not been tuned yet.
+Direct touch feeds the normal input pipeline (`client/cl_input.c`) with iPad-tuned
+RTS controls:
+
+- Tap a unit to select, drag to box-select.
+- With units selected, tap ground, an enemy, a resource source, or a damaged/unfinished
+  friendly building to issue a context smart order; tap another friendly unit or finished
+  building to select it.
+- Hold still (500 ms) for attack-move (`cl_touch_hold_command`) with a pulsing red ring.
+- Two-finger tap deselects; two-finger drag pans (1.3x); pinch zooms.
+- Building placement drags with one finger and cancels on a second finger tap.
+- A UIKit overlay (`packaging/ipad/launcher/OWWLauncher.m`) provides control groups I-VI
+  (tap to select, double-tap to center, hold to assign), Home, and Tab buttons.
+- A touch-driven cursor never edge-scrolls; trackpads and mice keep desktop behavior.
 
 ## Icons
 

@@ -49,6 +49,11 @@
 /* Accumulate two circular PCF kernels in one pass. Distances are from the actual receiver to texel centres,
  * so a tap enters at zero weight as the footprint crosses the grid. Only blockers determine the penumbra.
  * The fitted orthographic depth range changes with zoom, keeping the softness bounded in shadow texels. */
+#if defined(__IPHONEOS__)
+#define BZ_ENHANCED_SHADOW_LOOP "  for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {\n"
+#else
+#define BZ_ENHANCED_SHADOW_LOOP "  for (int y = -2; y <= 2; ++y) for (int x = -2; x <= 2; ++x) {\n"
+#endif
 #define BZ_ENHANCED_SHADOW_GLSL \
     "const vec2 ENH_SHADOW_RADII = vec2(1.25, 2.5);\n" /* texels, contact and distant support radii */ \
     "const vec2 ENH_SHADOW_GAP = vec2(0.003, 0.045);\n" /* light depth, contact to overhead canopy */ \
@@ -56,7 +61,7 @@
     "  vec2 phase = fract(p.xy / texel) - 0.5;\n" \
     "  vec2 total = vec2(0.0), blocked = vec2(0.0);\n" \
     "  float gap = 0.0;\n" \
-    "  for (int y = -2; y <= 2; ++y) for (int x = -2; x <= 2; ++x) {\n" \
+    BZ_ENHANCED_SHADOW_LOOP \
     "    vec2 d = vec2(float(x), float(y)) - phase;\n" \
     "    vec2 w = max(1.0 - dot(d, d) / (ENH_SHADOW_RADII * ENH_SHADOW_RADII), 0.0);\n" \
     "    float dz = max(p.z - SHADOW_BIAS - texture(depths, p.xy + d * texel).r, 0.0);\n" \

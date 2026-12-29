@@ -460,7 +460,7 @@ lint-update:
 # iPad builds (no Xcode project; see packaging/ipad/README.md). Delegates to
 # packaging/ipad/build.mk, mirroring the mapview/ui ipad workflow: direct
 # xcrun SDK compiles, CMake-built SDL2 runtime, SDK-only bundling/signing.
-.PHONY: ipad ipad-simulator ipad-run ipad-deploy ipad-mac list-devices
+.PHONY: ipad ipad-simulator ipad-run ipad-deploy ipad-ipa ipad-mac list-devices
 ipad:
 	$(MAKE) -f packaging/ipad/build.mk SDK=iphoneos app
 ipad-simulator:
@@ -469,6 +469,8 @@ ipad-run:
 	$(MAKE) -f packaging/ipad/build.mk SDK=iphonesimulator run
 ipad-deploy:
 	$(MAKE) -f packaging/ipad/build.mk SDK=iphoneos deploy
+ipad-ipa:
+	$(MAKE) -f packaging/ipad/build.mk SDK=iphoneos ipa
 ipad-mac:
 	$(MAKE) -f packaging/ipad/build.mk SDK=iphoneos mac
 list-devices:

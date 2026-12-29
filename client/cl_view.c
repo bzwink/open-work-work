@@ -1011,7 +1011,9 @@ void V_RenderView(void) {
 //    re.DrawPic(tex1, 0, 0);
 //    re.DrawPic(tex2, 512, 0);
 
-    if (cl.selection.in_progress) {
+    /* No selection rectangle while a building ghost is being dragged
+     * into place; the drag is placement, not selection. */
+    if (cl.selection.in_progress && !cl.cursorEntity) {
         re.DrawSelectionRect(&cl.selection.rect, (color32_t){0,255,0,255});
     }
 }

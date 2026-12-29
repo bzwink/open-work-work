@@ -30,3 +30,8 @@ dist-scripts/flathub/eos-release.yml
 .claude/worktrees/
 # Path to your own Warcraft III data folder for tools/oww.py (never commit game data).
 .wc3data
+
+# Optional local launcher art (game artwork is never committed; bundle.py
+# copies these into the app only when present on the build machine).
+packaging/ipad/launcher/roc.jpg
+packaging/ipad/launcher/tft.jpg

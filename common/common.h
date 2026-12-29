@@ -241,6 +241,9 @@ void FS_Shutdown(void);
 BOMStatus PF_TextRemoveBom(string_t buffer);
 
 void Com_Quit(void);
+void Com_WriteConfig(void); /* persist archived cvars now (iOS backgrounding) */
+bool Sys_iOSDocumentsDir(string_t out, size_t out_size); /* common/sys_ios.c */
+bool Sys_iOSInitData(cstring_t *data_dir); /* common/sys_ios.c: data dir + UIKit launcher */
 void Sys_Quit(void);
 string_t Sys_ConsoleInput(void); /* sys_console.c: a dedicated server's stdin line, NULL while none is complete */
 /* com_exit_with_parent (common/sys_parent.c): remember the parent first thing in main, register the cvar after

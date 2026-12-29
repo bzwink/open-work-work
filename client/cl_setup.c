@@ -10,6 +10,9 @@
  */
 
 #include <sys/stat.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include "client.h"
 #include "client/cl_launcher.h"
@@ -492,6 +495,16 @@ bool CL_PickPath(clPick_t pick, string_t out, size_t out_size) {
     }
     if (SUCCEEDED(init)) CoUninitialize();
     return ok;
+}
+
+bool CL_SetupGameMode(void) { return false; }
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+/* iOS has no system() or desktop file picker; the game's own folder browser does a folder's job. */
+bool CL_PickPath(clPick_t pick, string_t out, size_t out_size) {
+    (void)out;
+    (void)out_size;
+    if (pick != PICK_MAP) CL_BrowseFor(pick == PICK_DEST);
+    return false;
 }
 
 bool CL_SetupGameMode(void) { return false; }

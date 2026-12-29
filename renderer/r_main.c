@@ -135,6 +135,12 @@ void R_ShutdownRenderScale(void) {
 }
 
 bool R_BeginScaledView(viewDef_t const *view) {
+#if defined(__IPHONEOS__)
+    /* Offscreen scaled/post presentation renders black on iOS; render scale
+     * adjusts the GL view's contentScaleFactor in R_BeginFrame instead. */
+    (void)view;
+    return false;
+#else
     int percent = atoi(ri.CvarString("r_render_scale", "100"));
     size2_t size = R_RenderScaleSize(tr.drawableSize, percent);
     /* Small UI portraits stay sharp. Multisampled drawables require a separate resolve. A full-size view still goes
@@ -186,6 +192,7 @@ bool R_BeginScaledView(viewDef_t const *view) {
     glDepthMask(GL_TRUE);
     glClear(GL_DEPTH_BUFFER_BIT);
     return true;
+#endif
 }
 
 void R_EndScaledView(viewDef_t const *view) {
@@ -624,6 +631,16 @@ static bool R_GetDesktopMode(SDL_DisplayMode *mode) {
         return false;
     }
     mode->w = area.w, mode->h = area.h;
+#if defined(__IPHONEOS__)
+    /* SDL reports the iPad's display bounds in portrait even in a
+     * landscape-only app; the game window is landscape, so the native
+     * mode must be too, or the picture renders squeezed into part of
+     * the screen with a black strip beside it. */
+    if (mode->h > mode->w) {
+        int const swap = mode->w;
+        mode->w = mode->h, mode->h = swap;
+    }
+#endif
     return true;
 }
 
@@ -704,6 +721,13 @@ static bool R_RefreshDrawableSize(cstring_t reason) {
         return false;
 #else
     SDL_GL_GetDrawableSize(window, &drawable_width, &drawable_height);
+#endif
+#if defined(__IPHONEOS__)
+    if (drawable_height > drawable_width) {
+        int swap = drawable_width;
+        drawable_width = drawable_height;
+        drawable_height = swap;
+    }
 #endif
     if (drawable_width <= 0 || drawable_height <= 0) return false;
     if (tr.drawableSize.width == (uint32_t)drawable_width &&
@@ -857,6 +881,11 @@ void R_InitRenderer(uint32_t width, uint32_t height, uint32_t flags) {
     /* SDL2 often prefers XWayland. Honour explicit driver choices and leave the launcher and editor alone. */
     if (hdr && !requested_msaa && SDL_getenv("WAYLAND_DISPLAY") && !SDL_getenv("SDL_VIDEODRIVER"))
         SDL_setenv("SDL_VIDEODRIVER", "wayland,x11", 0);
+#endif
+#if defined(__IPHONEOS__)
+    /* SDL otherwise creates its window in the display's portrait bounds
+     * and the landscape picture renders squeezed beside a black strip. */
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
     SDL_Init(SDL_INIT_VIDEO);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
@@ -1266,6 +1295,20 @@ void R_BeginFrame(void) {
         drawable_dirty = false;
         R_RefreshDrawableSize("window-event");
     }
+#if defined(__IPHONEOS__)
+    {
+        static int applied_scale = -1, applied_sharpen = -1;
+        int percent = ri.CvarString ? atoi(ri.CvarString("r_render_scale", "100")) : 100;
+        int sharpen = ri.CvarString ? atoi(ri.CvarString("r_sharpen", "0")) : 0;
+        if (percent != applied_scale || sharpen != applied_sharpen) {
+            applied_scale = percent;
+            applied_sharpen = sharpen;
+            __attribute__((weak_import)) extern void OWWSetRenderScale(int percent, int sharpen);
+            if (OWWSetRenderScale) OWWSetRenderScale(percent, sharpen);
+            drawable_dirty = true;
+        }
+    }
+#endif
     memset(&r_frame_stats, 0, sizeof(r_frame_stats));
     GLuint const drawable = r_default_framebuffer;
     r_default_framebuffer = R_HDRBegin(drawable, R_HDRDisplayPeak());
@@ -1306,6 +1349,12 @@ size2_t R_GetWindowSize(void) {
     R_WebSyncCanvasSize();
 #endif
     SDL_GetWindowSize(window, &width, &height);
+#if defined(__IPHONEOS__)
+    /* Landscape-only app, but SDL can report the iPad window in portrait
+     * bounds; the UI canvas then resolves a 4:3 scene and stretches it
+     * across the landscape drawable. Report landscape, always. */
+    if (height > width) { int swap = width; width = height; height = swap; }
+#endif
     return (size2_t) {
         .width = width,
         .height = height,
