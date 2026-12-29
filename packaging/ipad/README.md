@@ -28,6 +28,22 @@ Outputs are `build/ipad/<SDK>-<ARCH>/warcraft3/Warcraft3.app`. Advanced builds
 can invoke `make -f packaging/ipad/build.mk SDK=iphonesimulator IOS_MIN=16.0 app`
 and override `BUILD_DIR` or `ARCH`.
 
+For Internet play via Epic Online Services (device `arm64` only; see
+`docs/architecture/epic-online-services.md`), prepare the iOS C SDK into
+`data/eos` and pass `EOS=1`:
+
+```sh
+python3 dist-scripts/eos/prepare_release.py --platform iOS --archive /private/path/EOS-SDK-IOS-*.zip
+make ipad-ipa EOS=1 EOS_CONFIG_FILE=data/eos/eos.cfg
+```
+
+This links `EOSSDK.framework`, embeds it under `Warcraft3.app/Frameworks/`
+(stripped of headers), bundles `share/warcraft-3/eos.cfg`, `licenses/EULA.txt`,
+and `licenses/EOS/ThirdPartySoftwareNotice.txt`, and wires iOS foreground/background
+lifecycle callbacks to `EOS_Platform_SetApplicationStatus`. Official releases
+build the EOS-enabled IPA in `.github/workflows/macs.yml` so iPad players join
+the same Internet lobby as desktop players.
+
 ## How it works
 
 - `packaging/ipad/build.mk` compiles every engine module with

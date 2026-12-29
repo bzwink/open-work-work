@@ -58,6 +58,7 @@ void Online_Acceptance_f(void);
 void Online_Fixture_f(void); /* tests/online_fixture.inc: canned rooms for the Internet list, with OWW_UI_TEST=1 */
 bool Online_Begin(void);
 void Online_Frame(uint32_t msec);
+void Online_SetApplicationActive(bool active);
 void Online_Shutdown(void);
 cstring_t Online_Status(void);
 bool Online_Ready(void);
@@ -90,6 +91,7 @@ int Online_Receive(NETSOURCE source, netadr_t *from, sizeBuf_t *message);
 #else
 static inline bool Online_Begin(void) { return false; }
 static inline void Online_Frame(uint32_t msec) { (void)msec; }
+static inline void Online_SetApplicationActive(bool active) { (void)active; }
 static inline void Online_Shutdown(void) {}
 static inline cstring_t Online_Status(void) { return "Internet play requires an EOS-enabled build."; }
 static inline bool Online_Ready(void) { return false; }

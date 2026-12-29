@@ -98,6 +98,7 @@ archives are what copies update themselves from, and stay for copies unpacked fr
 | `Open-Work-Work-X.Y.Z-x86_64.AppImage.zsync` | The AppImage's zsync description, which its embedded update information names: AppImageUpdate, AppImageLauncher and Gear Lever update the file from it ([AppImage](updates.md#an-appimage)) |
 | `Open-Work-Work-X.Y.Z-Setup.exe` | **Windows download.** Installs for the current user without an administrator prompt, with Start menu and desktop shortcuts and an uninstaller in Settings > Apps ([installer](windows-build.md#installer)) |
 | `Open-Work-Work-X.Y.Z-macos-arm64.dmg` | **macOS (Apple Silicon) download** (attached asynchronously by `macs.yml`). Drag-to-Applications disk image holding the ad-hoc signed `Open Work Work.app` bundle (bundled SDL2, LGPL FFmpeg, map editor preview and optional EOS; [macOS build](macos-build.md)) |
+| `Open-Work-Work-X.Y.Z-ipad-arm64.ipa` | **iPadOS (ARM64) download** (attached asynchronously by `macs.yml`). Ad-hoc signed IPA for sideloading (AltStore/SideStore) with launcher, touch controls, minimp3 music and optional iOS EOS (`EOSSDK.framework`, `eos.cfg`, `licenses/`; [iPad packaging](https://github.com/saschb2b/open-work-work/blob/dev/packaging/ipad/README.md)) |
 | `Open-Work-Work-X.Y.Z-android-arm64.apk` | **Android ARM64 download** (attached when [Android signing](#android-signing) secrets are set). Signed, 16 KB page-aligned APK for Android 8+ gaming handhelds, tablets, and phones (SDL2, GLES3, MPQ importer, launcher icons, and leanback banner; [Android](android.md)) |
 | `Open-Work-Work-X.Y.Z-portmaster-aarch64.zip` | **PortMaster ARM64 download.** Ready-to-install archive for `aarch64` Linux handhelds (ArkOS, muOS, ROCKNIX, JELOS, Knulli): `open-work-work.sh`, GLES3 `openwarcraft3.aarch64`, engine modules, dereferenced LGPL FFmpeg libraries, ISO/MPQ importer tools, cover art, and notices ([PortMaster](portmaster.md)) |
 | `open-work-work-X.Y.Z-linux-x86_64.tar.gz` | `bin/`, `lib/` with [the release's FFmpeg](#ffmpeg), `share/`, and `licenses/` (the end-user license `EULA.txt`, FFmpeg's LGPL and source note); with [internet play](#internet-play) also the EOS runtime, `eos.cfg` and `licenses/EOS/`. ustar format, which the game's updater unpacks |
@@ -157,8 +158,9 @@ built. On MSYS2 the install prefix is a `C:/...` path, which the native gcc read
 Raising the version means a new tarball and hash in `build.sh`; a format the game starts to play means its demuxer
 or decoder in the script's list. CI's `build and test (Linux)` job keeps the distribution's FFmpeg: it ships nothing.
 
-Only platforms CI really builds are released. The Flatpak (`dist-scripts/flathub/`) and iPad have no CI job;
-see [Flatpak packaging](flatpak-steam-deck.md).
+Only platforms CI really builds are released. The Flatpak (`dist-scripts/flathub/`) has no CI job;
+see [Flatpak packaging](flatpak-steam-deck.md). The macOS and iPad jobs run in `.github/workflows/macs.yml`
+and attach their artifacts to each release once built.
 Retail game assets must never be packaged.
 
 ## PortMaster build

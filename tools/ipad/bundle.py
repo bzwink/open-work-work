@@ -19,10 +19,41 @@ def framework_plist(name, bundle_id, minimum):
         'CFBundleDevelopmentRegion': 'en',
         'CFBundleInfoDictionaryVersion': '6.0',
         'CFBundlePackageType': 'FMWK',
-        'CFBundleShortVersionString': '1.0',
-        'CFBundleVersion': '1',
+        'CFBundleShortVersionString': args.version,
+        'CFBundleVersion': args.version if args.version != '1.0' else '1',
         'MinimumOSVersion': minimum,
     }
+
+
+def bundle_eos(root, target, eos_framework=None, eos_config=None, eos_notice=None):
+    """Embed EOSSDK.framework, player config and Epic notices when EOS is enabled,
+    and ensure SDK-free bundles never carry stale credentials or EOS runtimes."""
+    config_dest = target / 'share/warcraft-3/eos.cfg'
+    fw_dest = target / 'Frameworks/EOSSDK.framework'
+    if eos_framework is None:
+        if config_dest.exists() or fw_dest.exists():
+            raise SystemExit('SDK-free iPad bundle cannot carry eos.cfg or EOSSDK.framework')
+        return
+    binary = eos_framework / 'EOSSDK'
+    plist = eos_framework / 'Info.plist'
+    eula = root / 'EULA.txt'
+    if not binary.is_file() or not plist.is_file():
+        raise SystemExit('Missing EOSSDK.framework binary or Info.plist: ' + str(eos_framework))
+    if not eos_notice or not eos_notice.is_file():
+        raise SystemExit('EOS iPad bundle requires ThirdPartySoftwareNotice.txt')
+    if not eula.is_file():
+        raise SystemExit('EOS iPad bundle requires EULA.txt')
+    if eos_config is not None and not eos_config.is_file():
+        raise SystemExit('EOS config file does not exist: ' + str(eos_config))
+    if fw_dest.exists():
+        shutil.rmtree(fw_dest)
+    shutil.copytree(eos_framework, fw_dest, ignore=shutil.ignore_patterns('Headers', 'Modules'))
+    if eos_config is not None:
+        config_dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(eos_config, config_dest)
+    (target / 'licenses/EOS').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(eula, target / 'licenses/EULA.txt')
+    shutil.copy2(eos_notice, target / 'licenses/EOS/ThirdPartySoftwareNotice.txt')
 
 
 def main():
@@ -33,6 +64,10 @@ def main():
     parser.add_argument('--sdk', choices=('iphoneos', 'iphonesimulator'), required=True)
     parser.add_argument('--sdk-version', required=True)
     parser.add_argument('--minimum', required=True)
+    parser.add_argument('--version', default='1.0')
+    parser.add_argument('--eos-framework', type=Path)
+    parser.add_argument('--eos-config', type=Path)
+    parser.add_argument('--eos-notice', type=Path)
     args = parser.parse_args()
     root, target = args.root.resolve(), args.target.resolve()
     if target.suffix != '.app' or target == root or target in root.parents:
@@ -60,6 +95,7 @@ def main():
     if wc3_share.is_dir():
         shutil.copytree(wc3_share, target / 'share/warcraft-3', dirs_exist_ok=True)
     shutil.copy2(args.binary, target / 'warcraft3')
+    bundle_eos(root, target, args.eos_framework, args.eos_config, args.eos_notice)
     # Optional local launcher art: game artwork is never committed, so
     # roc.jpg/tft.jpg are copied only when present on the build machine;
     # without them the launcher draws gradient stand-ins.
@@ -94,8 +130,8 @@ def main():
         'CFBundleDevelopmentRegion': 'en',
         'CFBundleInfoDictionaryVersion': '6.0',
         'CFBundlePackageType': 'APPL',
-        'CFBundleShortVersionString': '1.0',
-        'CFBundleVersion': '1',
+        'CFBundleShortVersionString': args.version,
+        'CFBundleVersion': args.version if args.version != '1.0' else '1',
         'UIDeviceFamily': [2],
         'MinimumOSVersion': args.minimum,
         'CFBundleSupportedPlatforms': ['iPhoneOS' if args.sdk == 'iphoneos' else 'iPhoneSimulator'],

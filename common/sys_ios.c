@@ -1,5 +1,6 @@
 /* iOS/iPadOS startup helpers: Files-visible Documents directory and pre-engine UIKit launcher. */
 #include "common/common.h"
+#include "common/online.h"
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -45,7 +46,10 @@ bool Sys_iOSInitData(cstring_t *data_dir) {
     fprintf(stderr, "iOS launcher edition: %s\n", edition_tft ? "The Frozen Throne" : "Reign of Chaos");
     return true;
 }
+
+void Sys_iOSSetApplicationActive(bool active) { Online_SetApplicationActive(active); }
 #else
 bool Sys_iOSDocumentsDir(string_t out, size_t out_size) { (void)out; (void)out_size; return false; }
 bool Sys_iOSInitData(cstring_t *data_dir) { (void)data_dir; return true; }
+void Sys_iOSSetApplicationActive(bool active) { (void)active; }
 #endif

@@ -130,6 +130,48 @@ class EOSReleaseTests(unittest.TestCase):
         self.assertNotIn(url, str(caught.exception))
         self.assertNotIn("secret-fixture", str(caught.exception))
 
+    def ios_archive(self, extra=None, omit=None):
+        prefix = eos.IOS_FRAMEWORK_PREFIX
+        entries = {
+            prefix + "EOSSDK": b"ios framework binary",
+            prefix + "Info.plist": b"<plist/>",
+            prefix + "PrivacyInfo.xcprivacy": b"<plist/>",
+            prefix + "Headers/eos_sdk.h": b"ios header fixture",
+            prefix + "Headers/eos_IOS.h": b"ios platform header",
+            eos.NOTICE: b"ios notice fixture",
+            "SDK/Bin/IOS/EOSSDK.framework/EOSSDK": b"excluded duplicate legacy slice",
+            "Samples/IOS/Login/AppDelegate.swift": b"excluded sample",
+        }
+        with ZipFile(self.archive, "w") as sdk:
+            for name, content in entries.items():
+                if name != omit:
+                    sdk.writestr(name, content)
+            if extra is not None:
+                sdk.writestr(extra, b"unsafe fixture")
+        return hashlib.sha256(self.archive.read_bytes()).hexdigest()
+
+    def test_ios_extracts_arm64_framework_headers_notice_and_private_config(self):
+        digest = self.ios_archive()
+        output = self.root / "ios"
+        eos.prepare(self.archive, output, "iOS", self.environment, digest)
+        self.assertEqual((output / "SDK/Bin/IOS/EOSSDK.framework/EOSSDK").read_bytes(), b"ios framework binary")
+        self.assertEqual((output / "SDK/Bin/IOS/EOSSDK.framework/Info.plist").read_bytes(), b"<plist/>")
+        self.assertEqual((output / "SDK/Bin/IOS/EOSSDK.framework/Headers/eos_sdk.h").read_bytes(), b"ios header fixture")
+        self.assertEqual((output / eos.NOTICE).read_bytes(), b"ios notice fixture")
+        self.assertFalse((output / "Samples").exists())
+        self.assertEqual((output / "eos.cfg").read_text(), eos.config_text(self.environment))
+
+    def test_ios_rejects_missing_framework_or_headers_and_wrong_hash(self):
+        prefix = eos.IOS_FRAMEWORK_PREFIX
+        self.ios_archive()
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            eos.prepare(self.archive, self.output, "iOS", self.environment)
+        for name in (prefix + "EOSSDK", prefix + "Info.plist", prefix + "Headers/eos_sdk.h", eos.NOTICE):
+            digest = self.ios_archive(omit=name)
+            with self.assertRaisesRegex(ValueError, "lacks required"):
+                eos.prepare(self.archive, self.output, "iOS", self.environment, digest)
+            self.assertFalse(self.output.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

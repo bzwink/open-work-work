@@ -160,6 +160,21 @@ owner's Epic or GitHub account. Steps 1 to 4 were done on 2026-12-07.
     sha256sum ../EOS-SDK-1.19.2.1-CL58105819-runtime.zip
     ```
 
+    The iOS C SDK is distributed separately by Epic and lives under `ios/` in
+    the same private mirror (`ios/EOS-SDK-IOS-1.20.1.3-CL61511980-runtime.zip`,
+    5,787,229 bytes), so desktop globs (`*.zip`) keep matching one archive:
+
+    ```sh
+    mkdir compact-ios && cd compact-ios
+    unzip -q ../EOS-SDK-IOS-61511980-Release-v1.20.1.3.zip \
+        'SDK/Bin/IOS/EOSSDK.xcframework/Info.plist' \
+        'SDK/Bin/IOS/EOSSDK.xcframework/ios-arm64/EOSSDK.framework/*' \
+        ThirdPartyNotices/ThirdPartySoftwareNotice.txt
+    find . -exec touch -h -d '2020-01-01 00:00:00 UTC' {} +
+    find SDK ThirdPartyNotices -type f | LC_ALL=C sort | TZ=UTC zip -qX -@ ../EOS-SDK-IOS-1.20.1.3-CL61511980-runtime.zip
+    sha256sum ../EOS-SDK-IOS-1.20.1.3-CL61511980-runtime.zip
+    ```
+
 7. Make a deploy key, `ssh-keygen -t ed25519 -N '' -C oww-release -f eos-sdk-deploy`,
    and add `eos-sdk-deploy.pub` under the mirror's Settings, Deploy keys, with
    write access off.
@@ -232,10 +247,14 @@ Actions.
 `dist-scripts/eos/prepare_release.py` accepts only these pinned archive hashes:
 
 ```text
-# Official C SDK 1.19.2.1-CL58105819
+# Official desktop C SDK 1.19.2.1-CL58105819
 56a3bd805df426606946d74ba662f25223ffe24159e7884a625225ba80b582fb
-# Compact archive EOS-SDK-1.19.2.1-CL58105819-runtime.zip in saschb2b/open-work-work-eos-sdk
+# Compact desktop archive EOS-SDK-1.19.2.1-CL58105819-runtime.zip in saschb2b/open-work-work-eos-sdk
 758586059c3ff9694cc80f1c504a368b4c2c46aa60d4b297d672b29330bb7595
+# Official iOS C SDK 1.20.1.3-CL61511980
+cb20b93812d53c54c8175a8e0915358a82fa49c4c03644e8c480df8b45545b79
+# Compact iOS archive ios/EOS-SDK-IOS-1.20.1.3-CL61511980-runtime.zip in saschb2b/open-work-work-eos-sdk
+5fba8f39952bd2ada647ca0a9feac871be64f3c2471397b4a64f83a9e8c505b1
 ```
 
 Tools and samples are excluded. Missing configuration, invalid ZIP contents,

@@ -29,6 +29,17 @@ BUNDLE_ID ?= com.openwarcraft3.warcraft3
 TEAM ?=
 PROFILE ?=
 DEVICE ?=
+OWW_VERSION ?=
+IPA_OUT ?= $(abspath $(BUILD_DIR))/Open-Work-Work-iPad.ipa
+
+# Optional Epic Online Services C SDK (proprietary, supplied by the licensee;
+# see docs/architecture/epic-online-services.md). SDK-free builds stay default.
+EOS ?= 0
+EOS_SDK_ROOT ?= data/eos/SDK
+EOS_CONFIG_FILE ?=
+EOS_CFLAGS :=
+EOS_LIBS :=
+EOS_BUNDLE_ARGS :=
 
 ifeq ($(filter $(SDK),iphoneos iphonesimulator),)
 $(error SDK must be iphoneos or iphonesimulator)
@@ -36,6 +47,27 @@ endif
 ifeq ($(filter $(ARCH),arm64 x86_64),)
 $(error ARCH must be arm64 or x86_64)
 endif
+ifeq ($(filter $(EOS),0 1),)
+$(error EOS must be 0 or 1)
+endif
+ifeq ($(EOS),1)
+ifneq ($(SDK)-$(ARCH),iphoneos-arm64)
+$(error EOS=1 on iPad requires SDK=iphoneos ARCH=arm64 (the iOS EOS SDK ships arm64 device binaries only))
+endif
+ifeq ($(wildcard $(EOS_SDK_ROOT)/Bin/IOS/EOSSDK.framework/Headers/eos_sdk.h),)
+$(error EOS=1 requires the iOS C SDK headers at $(EOS_SDK_ROOT)/Bin/IOS/EOSSDK.framework/Headers/eos_sdk.h)
+endif
+ifeq ($(wildcard $(EOS_SDK_ROOT)/Bin/IOS/EOSSDK.framework/EOSSDK),)
+$(error EOS=1 requires EOSSDK.framework at $(EOS_SDK_ROOT)/Bin/IOS/EOSSDK.framework/EOSSDK)
+endif
+EOS_CFLAGS := -DBZ_EOS -DEOS_PLATFORM_IOS -F"$(EOS_SDK_ROOT)/Bin/IOS" \
+	-I"$(EOS_SDK_ROOT)/Bin/IOS/EOSSDK.framework/Headers"
+EOS_LIBS := -F"$(EOS_SDK_ROOT)/Bin/IOS" -framework EOSSDK -framework AuthenticationServices
+EOS_BUNDLE_ARGS := --eos-framework "$(EOS_SDK_ROOT)/Bin/IOS/EOSSDK.framework" \
+	--eos-notice "$(abspath $(EOS_SDK_ROOT)/..)/ThirdPartyNotices/ThirdPartySoftwareNotice.txt" \
+	$(if $(EOS_CONFIG_FILE),--eos-config "$(EOS_CONFIG_FILE)")
+endif
+VERSION_CFLAGS := $(if $(OWW_VERSION),-DBZ_VERSION='"$(OWW_VERSION)"')
 
 SDK_PATH := $(shell xcrun --sdk $(SDK) --show-sdk-path)
 SDK_VERSION := $(shell xcrun --sdk $(SDK) --show-sdk-version)
@@ -108,7 +140,7 @@ FW_BINS := $(foreach fw,$(FRAMEWORKS),$(FW_DIR)/$(fw).framework/$(fw))
 
 settings:
 	@mkdir -p "$(APP_ROOT)" "$(FW_DIR)"
-	@printf '%s\n' '$(COMPILER) $(WC3_FLAGS) $(FDF_FLAGS) $(SDK_VERSION)' > "$(APP_ROOT)/settings.tmp"
+	@printf '%s\n' '$(COMPILER) $(WC3_FLAGS) $(FDF_FLAGS) $(EOS_CFLAGS) $(VERSION_CFLAGS) $(SDK_VERSION)' > "$(APP_ROOT)/settings.tmp"
 	@/usr/bin/cmp -s "$(APP_ROOT)/settings.tmp" "$(APP_ROOT)/settings" || cp "$(APP_ROOT)/settings.tmp" "$(APP_ROOT)/settings"
 $(APP_ROOT)/settings: settings
 
@@ -206,7 +238,7 @@ frameworks: $(FW_BINS)
 
 $(APP_ROOT)/app.o: $(BUILD_ROOT)/unity_app.c $(FW_DEPS)
 	@mkdir -p "$(@D)"
-	$(COMPILER) $(WC3_FLAGS) $(FDF_FLAGS) -DBZ_CLIENT_WORLD \
+	$(COMPILER) $(WC3_FLAGS) $(FDF_FLAGS) $(EOS_CFLAGS) $(VERSION_CFLAGS) -DBZ_CLIENT_WORLD \
 		-c "$(BUILD_ROOT)/unity_app.c" -o "$@"
 
 # The UIKit launcher (edition split-screen, settings panel, MPQ import)
@@ -222,12 +254,14 @@ $(BINARY): $(APP_ROOT)/app.o $(APP_ROOT)/launcher.o frameworks
 		-F"$(FW_DIR)" -framework shared -framework sheet -framework jass \
 		-framework game -framework renderer -framework menu \
 		-Wl,-rpath,@executable_path/Frameworks -Wl,-export_dynamic \
+		$(EOS_LIBS) \
 		-lz -lm $(SDL_SYSTEM_LIBS) -framework CoreImage -framework UniformTypeIdentifiers -o "$@"
 
 app: $(BINARY)
 	python3 tools/ipad/bundle.py --root "$(CURDIR)" --target "$(BUNDLE)" \
 		--binary "$<" --frameworks "$(FW_DIR)" --bundle-id "$(BUNDLE_ID)" \
-		--sdk $(SDK) --sdk-version $(SDK_VERSION) --minimum $(IOS_MIN)
+		--sdk $(SDK) --sdk-version $(SDK_VERSION) --minimum $(IOS_MIN) \
+		$(if $(OWW_VERSION),--version "$(OWW_VERSION)") $(EOS_BUNDLE_ARGS)
 ifeq ($(SDK),iphonesimulator)
 	python3 tools/ipad/sign.py --adhoc "$(BUNDLE)"
 endif
@@ -265,14 +299,15 @@ deploy: app
 # no provisioning profile.
 ipa: app
 	@test "$(SDK)" = iphoneos -a "$(ARCH)" = arm64 || { echo 'IPA requires SDK=iphoneos ARCH=arm64'; exit 1; }
-	rm -rf "$(abspath $(BUILD_DIR))/Payload" "$(abspath $(BUILD_DIR))/Open-Work-Work-iPad.ipa"
+	@mkdir -p "$(dir $(abspath $(IPA_OUT)))"
+	rm -rf "$(abspath $(BUILD_DIR))/Payload" "$(abspath $(IPA_OUT))"
 	mkdir -p "$(abspath $(BUILD_DIR))/Payload"
 	cp -R "$(BUNDLE)" "$(abspath $(BUILD_DIR))/Payload/Warcraft3.app"
 	rm -f "$(abspath $(BUILD_DIR))/Payload/Warcraft3.app/embedded.mobileprovision"
 	python3 tools/ipad/sign.py --adhoc "$(abspath $(BUILD_DIR))/Payload/Warcraft3.app"
-	cd "$(abspath $(BUILD_DIR))" && zip -qry Open-Work-Work-iPad.ipa Payload
+	cd "$(abspath $(BUILD_DIR))" && zip -qry "$(abspath $(IPA_OUT))" Payload
 	rm -rf "$(abspath $(BUILD_DIR))/Payload"
-	@echo "Unsigned IPA: $(abspath $(BUILD_DIR))/Open-Work-Work-iPad.ipa"
+	@echo "Unsigned IPA: $(abspath $(IPA_OUT))"
 
 mac: app
 	@test "$(SDK)" = iphoneos -a "$(ARCH)" = arm64 || { echo 'Mac launch requires SDK=iphoneos ARCH=arm64'; exit 1; }
