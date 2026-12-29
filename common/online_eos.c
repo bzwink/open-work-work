@@ -3,6 +3,9 @@
 #include "online.h"
 #ifdef BZ_EOS
 #include "online_packet.h"
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #include <stdlib.h>
 #include <time.h>
 #include <eos_sdk.h>
@@ -446,7 +449,14 @@ bool Online_Begin(void) {
     }
     snprintf(online.bucket, sizeof(online.bucket), "%s-%d-%d", BZ_GAME, BZ_PROTOCOL_VERSION, Cvar_Integer("fs_expansion", 0));
     snprintf(online.status, sizeof(online.status), "Signing in to Internet games...");
-    EOS_Connect_CreateDeviceIdOptions device = { .ApiVersion = EOS_CONNECT_CREATEDEVICEID_API_LATEST, .DeviceModel = "Open Work Work Desktop" };
+    EOS_Connect_CreateDeviceIdOptions device = {
+        .ApiVersion = EOS_CONNECT_CREATEDEVICEID_API_LATEST,
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+        .DeviceModel = "Open Work Work iPad",
+#else
+        .DeviceModel = "Open Work Work Desktop",
+#endif
+    };
     online.authenticating = true;
     EOS_Connect_CreateDeviceId(online.connect, &device, NULL, Online_DeviceCreated);
     return true;
@@ -870,6 +880,11 @@ uint32_t Online_NumGames(void) { return online.num_games; }
 bool Online_Game(uint32_t index, onlineGame_t *out) {
     if (!out || index >= online.num_games) return false;
     *out = online.games[index].game; return true;
+}
+
+void Online_SetApplicationActive(bool active) {
+    if (!online.platform) return;
+    EOS_Platform_SetApplicationStatus(online.platform, active ? EOS_AS_Foreground : EOS_AS_BackgroundSuspended);
 }
 
 void Online_Shutdown(void) {

@@ -314,6 +314,7 @@ test-eos-release:
 	python3 tests/test_eos_rejoin.py
 	python3 tests/test_eos_release.py
 	python3 tests/test_eos_bundle.py
+	python3 tests/test_ipad_bundle.py
 
 .PHONY: test-linux-media-release
 test-linux-media-release:

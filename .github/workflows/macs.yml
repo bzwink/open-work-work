@@ -143,3 +143,109 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILT: ${{ needs.macos.outputs.sha }}
         run: python3 tools/release_macs.py add "$TAG" dist
+
+  ipad:
+    name: iPad
+    if: ${{ !github.event.deleted }}
+    runs-on: macos-15
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag }}
+      - id: version
+        name: Version
+        run: |
+          if [ -n "$TAG" ]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "$TAG is not a release tag vX.Y.Z" >&2; exit 1; }
+            echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=dev" >> "$GITHUB_ENV"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build tools
+        run: command -v cmake >/dev/null || brew install cmake
+      - uses: actions/cache@v6
+        with:
+          path: build/ipad/iphoneos-arm64/sdl-build
+          key: ipad-sdl-arm64-${{ hashFiles('packaging/ipad/build.mk') }}
+      - name: No internet play
+        if: env.TAG != '' && vars.EOS_SDK_REPOSITORY == ''
+        run: echo "::warning title=No internet play::EOS_SDK_REPOSITORY is not set, so this iPad release builds without EOS"
+      - name: EOS SDK mirror
+        if: env.TAG != '' && vars.EOS_SDK_REPOSITORY != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.EOS_SDK_REPOSITORY }}
+          ref: ${{ vars.EOS_SDK_REF }}
+          ssh-key: ${{ secrets.EOS_SDK_DEPLOY_KEY }}
+          persist-credentials: false
+          path: build/eos-sdk-mirror
+      - name: EOS SDK and player config
+        if: env.TAG != '' && vars.EOS_SDK_REPOSITORY != ''
+        env:
+          OWW_EOS_PRODUCT_ID: ${{ secrets.OWW_EOS_PRODUCT_ID }}
+          OWW_EOS_SANDBOX_ID: ${{ secrets.OWW_EOS_SANDBOX_ID }}
+          OWW_EOS_DEPLOYMENT_ID: ${{ secrets.OWW_EOS_DEPLOYMENT_ID }}
+          OWW_EOS_CLIENT_ID: ${{ secrets.OWW_EOS_CLIENT_ID }}
+          OWW_EOS_CLIENT_SECRET: ${{ secrets.OWW_EOS_CLIENT_SECRET }}
+        run: |
+          python3 dist-scripts/eos/prepare_release.py --platform iOS --archive build/eos-sdk-mirror/ios/*.zip
+          echo "EOS=1" >> "$GITHUB_ENV"
+      - name: Build and package (iPad IPA)
+        run: >-
+          make -f packaging/ipad/build.mk SDK=iphoneos ARCH=arm64
+          OWW_VERSION="$VERSION" EOS="${EOS:-0}" EOS_CONFIG_FILE=data/eos/eos.cfg
+          IPA_OUT="$PWD/dist/Open-Work-Work-$VERSION-ipad-arm64.ipa" ipa
+      - name: Verify IPA layout
+        run: |
+          ipa="dist/Open-Work-Work-$VERSION-ipad-arm64.ipa"
+          entries=$(zipinfo -1 "$ipa")
+          grep -qx 'Payload/Warcraft3.app/warcraft3' <<< "$entries"
+          grep -qx 'Payload/Warcraft3.app/Info.plist' <<< "$entries"
+          if [ "${EOS:-0}" = 1 ]; then
+            grep -qx 'Payload/Warcraft3.app/Frameworks/EOSSDK.framework/EOSSDK' <<< "$entries"
+            grep -qx 'Payload/Warcraft3.app/share/warcraft-3/eos.cfg' <<< "$entries"
+            grep -qx 'Payload/Warcraft3.app/licenses/EULA.txt' <<< "$entries"
+            grep -qx 'Payload/Warcraft3.app/licenses/EOS/ThirdPartySoftwareNotice.txt' <<< "$entries"
+            if grep -q 'EOSSDK\.framework/Headers/' <<< "$entries"; then
+              echo "iPad IPA must not bundle EOSSDK headers" >&2
+              exit 1
+            fi
+          elif grep -qE '(eos\.cfg|EOSSDK\.framework)' <<< "$entries"; then
+            echo "SDK-free iPad IPA must not bundle EOS files" >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ipad
+          compression-level: 0
+          path: dist/Open-Work-Work-${{ env.VERSION }}-ipad-arm64.ipa
+          if-no-files-found: error
+
+  add-ipad:
+    name: Add iPad IPA to release
+    needs: ipad
+    if: ${{ inputs.tag != '' || github.ref_type == 'tag' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    concurrency:
+      group: release-files-${{ inputs.tag || github.ref_name }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ipad
+          path: dist
+      - name: Add what the release lacks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT: ${{ needs.ipad.outputs.sha }}
+        run: python3 tools/release_macs.py add "$TAG" dist

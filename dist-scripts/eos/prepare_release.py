@@ -20,12 +20,18 @@ SDK_SHA256 = "56a3bd805df426606946d74ba662f25223ffe24159e7884a625225ba80b582fb"
 # official ZIP: C headers, three desktop runtimes and third-party notices
 # (docs/architecture/epic-online-services.md, "What the owner sets up").
 SDK_RELEASE_SHA256 = "758586059c3ff9694cc80f1c504a368b4c2c46aa60d4b297d672b29330bb7595"
+IOS_SDK_VERSION = "1.20.1.3-CL61511980"
+IOS_SDK_SHA256 = "cb20b93812d53c54c8175a8e0915358a82fa49c4c03644e8c480df8b45545b79"
+# Compact iOS archive under ios/ in saschb2b/open-work-work-eos-sdk: arm64 EOSSDK.framework + headers + notices.
+IOS_SDK_RELEASE_SHA256 = "5fba8f39952bd2ada647ca0a9feac871be64f3c2471397b4a64f83a9e8c505b1"
+IOS_FRAMEWORK_PREFIX = "SDK/Bin/IOS/EOSSDK.xcframework/ios-arm64/EOSSDK.framework/"
 NOTICE = "ThirdPartyNotices/ThirdPartySoftwareNotice.txt"
 RUNTIMES = {
     "Linux": "libEOSSDK-Linux-Shipping.so",
     "macOS": "libEOSSDK-Mac-Shipping.dylib",
     "Windows": "EOSSDK-Win64-Shipping.dll",
 }
+PLATFORMS = (*RUNTIMES, "iOS")
 CONFIG_KEYS = tuple("OWW_EOS_" + suffix for suffix in (
     "PRODUCT_ID", "SANDBOX_ID", "DEPLOYMENT_ID", "CLIENT_ID", "CLIENT_SECRET"))
 MAX_DOWNLOAD = 2 * 1024 * 1024 * 1024
@@ -70,32 +76,60 @@ def download_sdk(url, output):
         raise ValueError("EOS SDK download failed; check EOS_SDK_DOWNLOAD_URL and runner access") from None
 
 
+def sdk_version(platform):
+    return IOS_SDK_VERSION if platform == "iOS" else SDK_VERSION
+
+
+def ios_destination(filename):
+    if filename == NOTICE:
+        return PurePosixPath(NOTICE)
+    if not filename.startswith(IOS_FRAMEWORK_PREFIX):
+        return None
+    rel = filename[len(IOS_FRAMEWORK_PREFIX):]
+    return PurePosixPath("SDK/Bin/IOS/EOSSDK.framework") / rel
+
+
 def extract_sdk(archive, output, platform, expected_hash=None):
     digest = hashlib.sha256()
     with archive.open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
-    hashes = (expected_hash,) if expected_hash is not None else (SDK_SHA256, SDK_RELEASE_SHA256)
+    default_hashes = (IOS_SDK_SHA256, IOS_SDK_RELEASE_SHA256) if platform == "iOS" else (SDK_SHA256, SDK_RELEASE_SHA256)
+    hashes = (expected_hash,) if expected_hash is not None else default_hashes
     if digest.hexdigest() not in hashes:
-        raise ValueError("EOS SDK SHA-256 mismatch; expected C SDK " + SDK_VERSION)
+        raise ValueError("EOS SDK SHA-256 mismatch; expected C SDK " + sdk_version(platform))
 
-    runtime = "SDK/Bin/" + RUNTIMES[platform]
     with ZipFile(archive) as sdk:
-        files = [entry for entry in sdk.infolist() if not entry.is_dir() and (
-            entry.filename.startswith("SDK/Include/") or entry.filename in (runtime, NOTICE))]
-        names = [entry.filename for entry in files]
-        required = ("SDK/Include/eos_sdk.h", runtime, NOTICE)
-        if not all(name in names for name in required):
+        if platform == "iOS":
+            pairs = [(entry, ios_destination(entry.filename)) for entry in sdk.infolist() if not entry.is_dir()]
+            pairs = [(entry, dest) for entry, dest in pairs if dest is not None]
+            required = (
+                PurePosixPath("SDK/Bin/IOS/EOSSDK.framework/Headers/eos_sdk.h"),
+                PurePosixPath("SDK/Bin/IOS/EOSSDK.framework/EOSSDK"),
+                PurePosixPath("SDK/Bin/IOS/EOSSDK.framework/Info.plist"),
+                PurePosixPath(NOTICE),
+            )
+        else:
+            runtime = "SDK/Bin/" + RUNTIMES[platform]
+            pairs = [
+                (entry, PurePosixPath(entry.filename)) for entry in sdk.infolist()
+                if not entry.is_dir() and (entry.filename.startswith("SDK/Include/") or entry.filename in (runtime, NOTICE))
+            ]
+            required = (PurePosixPath("SDK/Include/eos_sdk.h"), PurePosixPath(runtime), PurePosixPath(NOTICE))
+
+        dests = [dest for _, dest in pairs]
+        if not all(name in dests for name in required):
             raise ValueError("EOS archive lacks required C headers, platform runtime or notices")
-        if len(set(names)) != len(names) or sum(entry.file_size for entry in files) > MAX_EXTRACTED:
+        if len(set(dests)) != len(dests) or sum(entry.file_size for entry, _ in pairs) > MAX_EXTRACTED:
             raise ValueError("EOS archive has duplicate files or exceeds extraction limit")
-        for entry in files:
+        for entry, dest in pairs:
             path = PurePosixPath(entry.filename)
             if (path.is_absolute() or ".." in path.parts or "\\" in entry.filename
+                    or dest.is_absolute() or ".." in dest.parts
                     or stat.S_ISLNK(entry.external_attr >> 16)):
                 raise ValueError("Unsafe path in EOS archive")
-        for entry in files:
-            target = output.joinpath(*PurePosixPath(entry.filename).parts)
+        for entry, dest in pairs:
+            target = output.joinpath(*dest.parts)
             target.parent.mkdir(parents=True, exist_ok=True)
             with sdk.open(entry) as source, target.open("wb") as destination:
                 shutil.copyfileobj(source, destination)
@@ -126,7 +160,7 @@ def prepare(archive, output, platform, environment, expected_hash=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--platform", choices=RUNTIMES, required=True)
+    parser.add_argument("--platform", choices=PLATFORMS, required=True)
     parser.add_argument("--archive", type=Path, help="Validate an official or pinned SDK-only ZIP")
     parser.add_argument("--output", type=Path, default=Path("data/eos"))
     args = parser.parse_args()
@@ -139,7 +173,7 @@ def main():
         message = str(error) if isinstance(error, ValueError) else "Cannot prepare EOS release files"
         print("EOS release: " + message, file=sys.stderr)
         return 1
-    print("Prepared EOS C SDK " + SDK_VERSION + " for " + args.platform)
+    print("Prepared EOS C SDK " + sdk_version(args.platform) + " for " + args.platform)
     return 0
 
 

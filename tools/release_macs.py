@@ -35,11 +35,12 @@ def version_key(version):
 
 
 def mac_files(tag):
-    """Map each Mac release filename for tag vX.Y.Z to its human label."""
+    """Map each Apple release filename for tag vX.Y.Z to its human label."""
     v = tag[1:]
     return {
         f"Open-Work-Work-{v}-macos-arm64.dmg": "the macOS app",
         f"open-work-work-{v}-macos-arm64.zip": "the macOS app",
+        f"Open-Work-Work-{v}-ipad-arm64.ipa": "the iPad app",
     }
 
 

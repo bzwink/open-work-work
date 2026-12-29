@@ -60,10 +60,14 @@ static NSMutableArray<UIWindow *> *OWWPendingWindows;
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    extern void Sys_iOSSetApplicationActive(bool active);
+    Sys_iOSSetApplicationActive(true);
     [self forwardToAppDelegate:@selector(applicationDidBecomeActive:)];
 }
 
 - (void)sceneWillResignActive:(UIScene *)scene {
+    extern void Sys_iOSSetApplicationActive(bool active);
+    Sys_iOSSetApplicationActive(false);
     [self forwardToAppDelegate:@selector(applicationWillResignActive:)];
 }
 
