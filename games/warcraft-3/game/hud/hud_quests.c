@@ -15,7 +15,6 @@
 #define QUEST_VISIBLE_ROWS 3
 #define QUEST_SCROLLBAR_WIDTH 0.015f
 #define QUEST_LIST_WIDTH_REDUCTION 0.025f
-#define QUEST_TITLE_RAISE -0.005f
 
 static bool QuestIsListVisible(quest_t const *quest);
 
@@ -163,9 +162,10 @@ static void QuestWarnMissingIcon(cstring_t path) {
 
 /* 1.29.2 draws a discovered quest's icon it cannot load, a path naming no file or no path at all, as a plain green
  * square (probes qm1, qm4); only an undiscovered quest shows UndiscoveredQuestIcon's "?". Ours drew the "?" for a quest
- * without an icon path and the renderer's checker for a missing file (#877). */
+ * without an icon path and the renderer's checker for a missing file (#877). The campaigns name the .tga a .blp was made
+ * from, which counts as found. */
 static void QuestSetIcon(frameDef_t *icon, quest_t const *quest, cstring_t path) {
-    bool const found = path && *path && Game_FileExists(path);
+    bool const found = path && UI_TextureAssetExists(path);
     if (path && *path && !found) QuestWarnMissingIcon(path);
     icon->Backdrop.Background = !quest->discovered ? UI_LoadTexture("UndiscoveredQuestIcon", true)
         : UI_LoadTexture(found ? path : "Textures\\white.blp", false);
@@ -232,7 +232,7 @@ void PopulateQuestList(frameDef_t *container, bool required, quest_t const *sele
         char text[256];
         char command[64];
         frameDef_t *row_frame, *button, *title, *icon_container;
-        frameDef_t *template_button, *template_title;
+        frameDef_t *template_button;
         frameDef_t *selected_highlight, *completed_highlight, *failed_highlight, *complete;
         cstring_t title_text, icon_path;
         uint32_t quest_index;
@@ -245,7 +245,6 @@ void PopulateQuestList(frameDef_t *container, bool required, quest_t const *sele
         button = row_frame ? UI_FindChildFrame(row_frame, "QuestListItemButton") : NULL;
         title = row_frame ? UI_FindChildFrame(row_frame, "QuestListItemTitle") : NULL;
         template_button = UI_FindChildFrame(hud.quest_row, "QuestListItemButton");
-        template_title = UI_FindChildFrame(hud.quest_row, "QuestListItemTitle");
         if (!row_frame) {
             fprintf(stderr, "WC3 HUD: failed to clone QuestListItem row %u\n", (unsigned)row);
             return;
@@ -291,8 +290,6 @@ void PopulateQuestList(frameDef_t *container, bool required, quest_t const *sele
         snprintf(command, sizeof(command), "quest %u", (unsigned)quest_index);
 
         UI_SetText(title, "%s", text);
-        if (template_title)
-            title->Font.Justification.Offset.y = template_title->Font.Justification.Offset.y + QUEST_TITLE_RAISE;
         /* Reuse the actual disabled control backdrop used by the F10 Help
          * button. Choosing it as the normal art preserves the button's click
          * handling while giving completed quests the retail gray background. */
