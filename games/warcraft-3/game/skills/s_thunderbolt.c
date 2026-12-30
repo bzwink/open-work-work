@@ -15,7 +15,8 @@ static umove_t firebolt_projectile_move = { "stand", NULL, thunderbolt_projectil
 static umove_t stormbolt_campaign_projectile_move = { "stand", NULL, thunderbolt_projectile_hit, CAbilityStormBoltCampaign };
 
 bool S_IsTimedBolt(edict_t const *ent) {
-    return ent->movetype == MOVETYPE_FLYMISSILE && ent->currentmove == &thunderbolt_projectile_move;
+    return ent->movetype == MOVETYPE_FLYMISSILE &&
+           (ent->currentmove == &thunderbolt_projectile_move || ent->currentmove == &stormbolt_campaign_projectile_move);
 }
 
 static float bolt_missile_speed(uint32_t code) {

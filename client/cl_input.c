@@ -1671,9 +1671,11 @@ static void IN_OverlayAllUp(void) { overlay_all_keys &= ~CL_OverlayKeyBit(); }
 bool CL_EntityOverlayAllHeld(void) { return overlay_all_keys != 0; }
 uint32_t CL_EntityOverlayMask(void) {
     uint32_t mask = 0;
+    bool const all = Cvar_Integer("cl_entity_overlay_default", 0) != 0;
     if (overlay_all_keys) return EF_OVERLAY_A | EF_OVERLAY_B | EF_OVERLAY_C;
-    if (overlay_a || Cvar_Integer("cl_entity_overlay_default", 0)) mask |= EF_OVERLAY_A;
-    if (overlay_b) mask |= EF_OVERLAY_B;
+    if (overlay_a || all) mask |= EF_OVERLAY_A;
+    if (overlay_b || all) mask |= EF_OVERLAY_B;
+    if (all) mask |= EF_OVERLAY_C;
     return mask;
 }
 
@@ -3874,6 +3876,9 @@ TEST(client_input, entity_overlay_bindings_hold_categories_and_both_alt_keys) {
     CL_InputKeyEvent(K_RALT, 0, false, 14); T_ASSERT(!CL_EntityOverlayAllHeld());
     T_EQ(CL_EntityOverlayMask(), EF_OVERLAY_A);
     CL_InputKeyEvent('[', 0, false, 15); T_EQ(CL_EntityOverlayMask(), 0);
+    Cvar_SetValue("cl_entity_overlay_default", 1);
+    T_EQ(CL_EntityOverlayMask(), EF_OVERLAY_A | EF_OVERLAY_B | EF_OVERLAY_C);
+    Cvar_SetValue("cl_entity_overlay_default", 0);
     T_EQ(CL_SDLKeyToKeyCode(SDLK_LALT), K_LALT);
     T_EQ(CL_SDLKeyToKeyCode(SDLK_RALT), K_RALT);
     Key_SetBinding(K_LALT, 0, left); Key_SetBinding(K_RALT, 0, right); Key_SetBinding('[', 0, bracket);

@@ -4007,11 +4007,9 @@ void spell_cmd(edict_t *clent) {
     spellTargetType_t const aim = S_SpellTargetTypeForCode(spell, code);
     if (aim != SPELL_TARGET_NONE && !clent->client->menu.ability_item) {
         uint32_t const rank = S_SpellLevel(caster, code);
-        /* An unaffordable spell reports its refusal on button activation, before opening targeting. */
-        if (!S_SpellCanPay(caster, code, rank)) {
-            spell_activation_check(clent, caster, code, rank, false, NULL);
-            return;
-        }
+        /* A spell that cannot be cast now reports its refusal on button activation and opens no targeting mode:
+         * a cooldown click used to arm the cursor, refuse the target and leave the Cancel card up. */
+        if (!spell_activation_check(clent, caster, code, rank, false, NULL)) return;
     }
     switch (aim) {
     case SPELL_TARGET_NONE:
