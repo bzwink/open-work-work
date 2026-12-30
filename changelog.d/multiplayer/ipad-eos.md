@@ -1,1 +1,0 @@
-- **The iPad release IPA supports Internet play over Epic Online Services.** Official releases now build `Open-Work-Work-<version>-ipad-arm64.ipa` with the iOS EOS C SDK (`EOSSDK.framework`) and the same lobby configuration as desktop builds so iPad and desktop players join the same Internet games.

@@ -14,7 +14,7 @@ behave differently.
   [Hard and Master](master-computer.md), which play a script of ours.
 - Custom maps, including maps saved by the Reforged World Editor, played on 1.29.2 data
   ([Reforged maps](reforged-maps.md)). Custom maps can opt into [up to twelve inventory slots](inventory-size.md).
-- LAN games between Linux, Windows, macOS, the Steam Deck, Android and PortMaster handhelds, with map download in the lobby, observers and
+- LAN games between Linux, Windows, macOS, iPadOS, the Steam Deck, Android and PortMaster handhelds, with map download in the lobby, observers and
   referees (who can also join a running game, held a minute or more behind if the host likes),
   [campaign missions played together](coop-campaign.md) from the campaign screen, pause, save
   and load, a replay for every player,
@@ -74,7 +74,7 @@ gathered in the [roadmap](https://github.com/saschb2b/open-work-work/issues/577)
   Blizzard's World Editor play.
 - The browser build is not a release download: an experimental preview on the website plays single-player custom
   games from your own files, without LAN ([the browser build](../../platform/browser-run.md)). Signed ARM64 Android APKs
-  ([Android](../../android.md)) and PortMaster `aarch64` archives ([PortMaster](../../portmaster.md)) ship in releases.
+  ([Android](../../android.md)), iPadOS ARM64 IPAs and PortMaster `aarch64` archives ([PortMaster](../../portmaster.md)) ship in releases.
 
 ## Campaign status
 

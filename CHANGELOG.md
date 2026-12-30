@@ -7,6 +7,44 @@ into `## X.Y.Z (YYYY-MM-DD)`.
 
 ## Unreleased
 
+## 0.25.0 (2026-12-30)
+
+Open Work Work and its map editor now draw with Metal by default on Macs with Apple silicon, and a playable iPadOS port arrives with touch controls, a launcher and Internet play over Epic Online Services. Night Elf Hide works properly in the second Night Elf mission and hides everyone selected, completed quest names and icons display cleanly in the Quests window, Always show Health Bars covers enemy and neutral units too, uncastable targeted spells refuse immediately on click, and affected saved games no longer refuse to load. This version plays together with 0.24.0, 0.24.1 and 0.24.2 in LAN and Internet games, and 0.24.2 saved games and replays still open.
+
+### Highlights
+
+- **The game and the map editor draw with Metal on Macs with Apple silicon.** OpenGL is no longer developed on macOS;
+  drawing directly through Metal keeps the same picture while cutting frame times by 39–58% in test missions and
+  significantly lowering CPU time per frame. OpenGL remains available as a build option.
+- **Play on iPad with touch controls, an edition launcher and Internet play.** The iPadOS build opens with a split-screen
+  Reign of Chaos / The Frozen Throne launcher and an on-device importer for your 1.29.2 archives, adds touch orders,
+  box selection, pinch zoom, control groups I–VI and live render scaling, and joins the same Internet games as desktop
+  players over Epic Online Services.
+- **Hide works in the second Night Elf mission and hides everyone selected.** Tyrande, her Archers and her Huntresses
+  use a faster Shadow Meld variant there that the game previously ignored, and one press of Hide now orders every
+  selected unit that can hide instead of only the lead unit.
+- **Finished quests can be read in the Quests window again, with their campaign icons.** Quest titles no longer sit on
+  top of "(Completed)", and campaign quest icons authored with `.tga` paths now resolve to their `.blp` textures instead
+  of showing a plain green square.
+- **Always show Health Bars now shows enemy and neutral bars too.** Previously, enabling the option only showed friendly
+  health bars until Alt was held.
+
+### Units, combat and sight
+
+- **Clicking an uncastable targeted spell refuses immediately instead of opening target mode.** Spells on cooldown or
+  blocked by silence or disable now report their error on click rather than leaving the command card on Cancel.
+- **Campaign Storm Bolt lands on the same sub-frame hit clock as standard Storm Bolt.**
+
+### Looks and sound
+
+- **Drawing units takes less time on a Mac with OpenGL.** Unit pose uploads now go through a pixel-unpack buffer instead
+  of waiting for the graphics chip twice per frame, cutting frame time by 14–42% in OpenGL builds on macOS.
+
+### Fixes
+
+- **Some saved games no longer refuse to load.** A save could hold a leftover of a minimap marker or an ambient sound
+  that the save itself leaves out, and loading it started the mission over instead. Saves made before this stay broken.
+
 ## 0.24.2 (2026-12-29)
 
 Campaign rivers, lakes, shores, and rain play their ambient sound, revived Heroes return in a beam of light, and shallow water on ramps blends cleanly into the bank. Cutscene voices keep playing across missions, co-op menus stay on the player's own screen, and new workers mine rallied Gold Mines. This version plays together with 0.24.0 and 0.24.1 in LAN and Internet games, while saved games from older versions no longer open (campaign caches still work).

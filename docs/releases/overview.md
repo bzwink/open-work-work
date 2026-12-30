@@ -53,6 +53,7 @@ layout follows Cyberworld Endless's release notes.
 
 ## The releases
 
+- [Open Work Work 0.25.0](v0.25.0.md) brings native Metal rendering on Apple silicon Macs, a playable iPadOS port with launcher, touch controls and Internet play, working Hide in the second Night Elf mission, readable completed quests with icons, enemy and neutral bars under Always show Health Bars, immediate uncastable spell refusal, and saved-game load fixes.
 - [Open Work Work 0.24.2](v0.24.2.md) brings back campaign river, lake and rain ambient sounds, Hero revival beams, smooth shallow water on ramps, cutscene voices across missions, per-machine co-op menus and rallied Gold Mine workers.
 - [Open Work Work 0.24.1](v0.24.1.md) fixes the black screen after a campaign's last mission and after Quit Campaign.
 - [Open Work Work 0.24.0](v0.24.0.md) covers LAN games that go on without their host, automatic saves, faster multiplayer starts, LAN games of another version, replays by double click, whom units and creeps attack, the computers' spells and items, buildings in the fog, pictures on the ground and Blight.

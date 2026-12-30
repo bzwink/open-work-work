@@ -1,7 +1,7 @@
 # Open Work Work
 
 Warcraft III, Reign of Chaos and The Frozen Throne, on an open-source engine. It runs on Linux, Windows, macOS
-(Apple Silicon), the Steam Deck, Android (ARM64) and PortMaster Linux handhelds, plays the campaigns, skirmish, custom maps, LAN and internet games
+(Apple Silicon, with Metal), iPadOS (ARM64), the Steam Deck, Android (ARM64) and PortMaster Linux handhelds, plays the campaigns, skirmish, custom maps, LAN and internet games
 from your own copy of the game, and stays fast with thousands of units on screen.
 
 [![CI](https://github.com/saschb2b/open-work-work/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/saschb2b/open-work-work/actions/workflows/ci.yml)
@@ -39,6 +39,8 @@ and <a href="https://buymeacoffee.com/saschb2b">a coffee</a> supports the work o
    - **macOS (Apple Silicon, macOS 13+):** `Open-Work-Work-X.Y.Z-macos-arm64.dmg`. Drag **Open Work Work.app** into
      **Applications**. If macOS warns that the app is not notarized, allow it under **System Settings > Privacy &
      Security > Open Anyway** (or install via [RecompLauncher](docs/recomplauncher.md), which uses the `.zip`).
+   - **iPadOS (ARM64):** `Open-Work-Work-X.Y.Z-ipad-arm64.ipa`. Sideload the IPA (e.g. via AltStore or SideStore) and
+     import your 1.29.2 Warcraft III archives from the launcher's settings panel.
    - **Android (ARM64, Android 8+):** `Open-Work-Work-X.Y.Z-android-arm64.apk`. Install the APK on Android gaming
      handhelds, tablets or phones and select your 1.29.2 Warcraft III folder on first launch ([Android](docs/android.md)).
    - **PortMaster (`aarch64` Linux handhelds):** `Open-Work-Work-X.Y.Z-portmaster-aarch64.zip`. Extract into your
