@@ -806,6 +806,10 @@ void Cvar_Init(void) {
     Cvar_GetD("vid_hidden",       "0",                 0,            "create the window hidden (scripted captures)");
     Cvar_GetD("r_particles",      "2",                 CVAR_ARCHIVE | CVAR_UI,
               "particle emitters: 0=low (a quarter of the emissions), 1=medium (half), 2=high (all)");
+    Cvar_GetD("r_bloom",          "0",                 CVAR_ARCHIVE | CVAR_UI,
+              "glow around fires and other bright things in the 3D view: 0=off, 100=normal, up to 200");
+    Cvar_GetD("r_contact_shading", "0",                CVAR_ARCHIVE | CVAR_UI,
+              "soft shade where units, buildings and trees meet the ground: 0=off, 1=on");
     Cvar_GetD("r_ground_cull",    "1",                 CVAR_ARCHIVE, "skip off-screen Warcraft III ground segments");
     Cvar_GetD("r_unit_shadows",   "1",                 CVAR_ARCHIVE | CVAR_UI,
               "shadows: 0=off, 1=classic (shadow textures and baked terrain shadows), 2=real-time shadow map");
