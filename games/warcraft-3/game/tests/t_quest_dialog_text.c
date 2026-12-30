@@ -34,7 +34,7 @@ static void qdt_spawn_dialog(void) {
     hud.quest_row = qdt_frame(FT_FRAME, NULL, "QuestListItem");
     qdt_frame(FT_BACKDROP, hud.quest_row, "QuestListItemIconContainer");
     qdt_frame(FT_GLUEBUTTON, hud.quest_row, "QuestListItemButton");
-    qdt_frame(FT_TEXT, hud.quest_row, "QuestListItemTitle");
+    qdt_frame(FT_TEXT, hud.quest_row, "QuestListItemTitle")->Font.Justification.Offset.y = 0.001f;
     hud.quest_item = qdt_frame(FT_FRAME, NULL, "QuestItemListItem");
     qdt_frame(FT_TEXT, hud.quest_item, "QuestItemListItemTitle");
 }
@@ -62,6 +62,7 @@ TEST(wc3_quest_dialog_text, the_dialog_reads_as_retail_fills_it) {
         .title = "Probe quest", .description = "About it." };
     level.quests[2] = level.quests[1], level.quests[2].iconPath = "ReplaceableTextures\\CommandButtons\\BTNNoSuch.blp";
     level.quests[3] = level.quests[1], level.quests[3].iconPath = "TestUI\\Textures\\solid_white.blp";
+    level.quests[4] = level.quests[1], level.quests[4].iconPath = "TestUI\\Textures\\solid_white.tga";
     qdt_spawn_dialog();
     gi.Write = qdt_write; gi.unicast = qdt_unicast;
 
@@ -79,6 +80,11 @@ TEST(wc3_quest_dialog_text, the_dialog_reads_as_retail_fills_it) {
     }
     T_EQ(qdt_icon(3)->Backdrop.Background, UI_LoadTexture("TestUI\\Textures\\solid_white.blp", false));
     T_ASSERT(qdt_tint(3, 255, 255, 255));
+    /* Night Elf 1 names the .tga a .blp was made from; it was drawn as the green square. */
+    T_EQ(qdt_icon(4)->Backdrop.Background, UI_LoadTexture("TestUI\\Textures\\solid_white.tga", false));
+    T_ASSERT(qdt_tint(4, 255, 255, 255));
+    /* The title stays where the FDF puts it; it was drawn 0.005 lower, over "(Completed)". */
+    T_FEQ(UI_FindChildFrame(hud.required_rows[1], "QuestListItemTitle")->Font.Justification.Offset.y, 0.001f, 0.00001f);
 
     /* A discovered quest's title labels its description; one loading-screen text alone still heads it "Quests". */
     info.loadingScreenTitle = "Chapter Probe";
