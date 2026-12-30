@@ -162,6 +162,7 @@ nav:
     - Flatpak And Steam Deck: flatpak-steam-deck.md
     - PortMaster (Linux Handhelds): portmaster.md
   - Renderer Backend: renderer-backend.md
+  - Metal on the Mac: renderer-metal.md
   - Font Fallback: font-fallback.md
   - Text Line Breaking: text-line-breaking.md
   - Text Line Breaks: text-line-breaks.md

@@ -1,7 +1,8 @@
 # macOS Build and Packaging
 
 Open Work Work builds natively on Apple Silicon (`arm64`) Macs running macOS 13.0 (Ventura) or newer using Xcode
-Command Line Tools, OpenGL 3.2 Core (`GLSL=150` by default on Darwin), and SDL2.
+Command Line Tools, Metal ([docs/renderer-metal.md](renderer-metal.md)), and SDL2. `GL_BACKEND=gl` builds with Apple's
+OpenGL 3.2 Core instead.
 
 ## Quick local build (Homebrew)
 
@@ -15,7 +16,7 @@ make -j"$(sysctl -n hw.ncpu)" build
 
 Without `MACOS_DEPS`, `Makefile` picks up `/opt/homebrew` on Apple Silicon (`ARCH=arm64`) or `/usr/local` on Intel
 (`ARCH=x86_64`). `GLSL` defaults to `150` on macOS, matching the forward-compatible OpenGL 3.2 Core context requested
-in `renderer/r_main.c`.
+in `renderer/r_main.c`; Metal translates the same shaders. Intel builds use OpenGL.
 
 To play with your Warcraft III 1.29.2 Legacy folder:
 
