@@ -5,6 +5,7 @@
 Open Work Work models Night Elf Shadow Meld as conditional gameplay invisibility, separate from both the explicit Hide order and the overloaded `RF_HIDDEN` presentation flag.
 
 - `Ashm` maps to `CAbilityShadowMeld`. It owns passive/update state **and** exposes the stock `ambush` Hide order (`852131`).
+- An ability whose code is `Ashm` is Shadow Meld by its own row, found with `S_ResolveAbilityAlias`. Night Elf 2 gives Tyrande, her Archers and her Huntresses `Sshm`, "Shadow Meld (Instant)", with a 0.1 s fade.
 - `Ahid` maps separately to `CAbilityShadowMeldAkama`. Warcraft ability metadata identifies it as the Akama Shadow Meld class; it also exposes `ambush`, but additionally suppresses automatic hostile acquisition without requiring an explicit Hide order.
 - `AOwk` remains the independent Wind Walk implementation; Shadow Meld no longer receives `BOwk` or Wind Walk bonus-damage behavior.
 

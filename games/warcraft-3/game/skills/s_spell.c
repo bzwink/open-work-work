@@ -1331,7 +1331,8 @@ static void spell_commit(edict_t *caster, uint32_t code, uint32_t level, edict_t
     S_HumanBreakInvisibility(caster);
     S_PermanentInvisibilityReveal(caster);
     S_UnitStatusAbilityEvent(caster, A_SPELL_COMMIT, &call);
-    if (code != MAKEFOURCC('A', 's', 'h', 'm') && code != MAKEFOURCC('A', 'h', 'i', 'd'))
+    uint32_t const base = G_AbilityCode(code); // Night Elf 2's Hide is Sshm, of code Ashm
+    if (base != MAKEFOURCC('A', 's', 'h', 'm') && base != MAKEFOURCC('A', 'h', 'i', 'd'))
         S_ShadowMeldBreak(caster);
     if (source_item) G_StartItemCooldown(caster, source_item, code, level);
     else if (!spell_cools_after_end(committed.ability)) S_SpellStartCooldown(caster, code, level);

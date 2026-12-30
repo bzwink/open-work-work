@@ -22,13 +22,19 @@ static bool shadowmeld_has_carried_ability(edict_t const *unit, uint32_t code) {
     return false;
 }
 
+/* The unit's own ability of that class. Night Elf 2 gives its units Sshm, "Shadow Meld (Instant)", whose code is Ashm;
+ * asking for Ashm itself left Tyrande without Hide in the mission that is about hiding. */
+static abilityAliasRef_t shadowmeld_own(edict_t const *unit, uint32_t code) {
+    return S_ResolveAbilityAlias((edict_t *)unit, code);
+}
+
 static bool shadowmeld_has_standard(edict_t const *unit) {
-    return unit && (G_UnitAbilityLevel(unit, ID_ASHM) != 0 ||
+    return unit && (shadowmeld_own(unit, ID_ASHM).level != 0 ||
                     shadowmeld_has_carried_ability(unit, ID_ASHM));
 }
 
 static bool shadowmeld_has_akama(edict_t const *unit) {
-    return unit && G_UnitAbilityLevel(unit, ID_AHID) != 0;
+    return unit && shadowmeld_own(unit, ID_AHID).level != 0;
 }
 
 static bool shadowmeld_has_ability(edict_t const *unit) {
@@ -37,7 +43,8 @@ static bool shadowmeld_has_ability(edict_t const *unit) {
 
 static bool shadowmeld_ability_available(edict_t const *unit, bool akama) {
     uint32_t code = akama ? ID_AHID : ID_ASHM;
-    return unit && (G_UnitAbilityLevel(unit, code) != 0 ? G_IsUnitAbilityAvailable(unit, code) :
+    abilityAliasRef_t const own = shadowmeld_own(unit, code);
+    return unit && (own.level != 0 ? G_IsUnitAbilityAvailable(unit, own.alias) :
                     (!akama && shadowmeld_has_carried_ability(unit, code)));
 }
 
@@ -62,7 +69,11 @@ static bool shadowmeld_abil_list_mentions_meld(cstring_t list) {
     uintptr_t const addr = (uintptr_t)list;
     uint32_t const slot = (uint32_t)(((addr >> 4) ^ (addr >> 10)) & SHADOWMELD_LIST_CACHE_MASK);
     if (shadowmeld_list_cache[slot].list == list) return shadowmeld_list_cache[slot].has_meld;
-    bool const hit = strstr(list, "Ashm") != NULL || strstr(list, "Ahid") != NULL;
+    bool hit = false;
+    PARSE_LIST(list, name, parse_segment) {
+        uint32_t const code = strlen(name) == 4 ? G_AbilityCodeName(name) : 0;
+        if (code == ID_ASHM || code == ID_AHID) hit = true;
+    }
     shadowmeld_list_cache[slot].list = list;
     shadowmeld_list_cache[slot].has_meld = hit;
     return hit;
@@ -70,7 +81,7 @@ static bool shadowmeld_abil_list_mentions_meld(cstring_t list) {
 
 /* Conservative O(1) gate for units without a shadowMeld_t component (#2775): at night, aura_unit_active asks
  * S_ShadowMeldActive on every unit and source per tick; units without inventory, runtime abilities, hero ranks,
- * or Ashm/Ahid in their authored abilList cannot be melded and skip G_IsNight and G_UnitAbilityLevel. */
+ * or an ability of code Ashm/Ahid in their authored abilList cannot be melded and skip G_IsNight and G_UnitAbilityLevel. */
 static bool shadowmeld_unit_may_have_ability(edict_t const *unit) {
     if (unit->inventory) return true;
     if (unit->unit_state) {
@@ -141,10 +152,10 @@ void S_ShadowMeldBreak(edict_t *unit) {
 /* Shm1 (DataA) is the stationary fade. Zero Shm2 (DataB) gives no additional night wait. */
 static uint32_t shadowmeld_duration_ms(edict_t const *unit, uint32_t field) {
     static uint32_t bad_code[2], bad_level[2];
-    uint32_t code = shadowmeld_has_standard(unit) ? ID_ASHM :
-                    shadowmeld_has_akama(unit) ? ID_AHID : 0;
-    uint32_t level = code ? G_UnitAbilityLevel(unit, code) : 0;
-    if (!level && code == ID_ASHM && shadowmeld_has_carried_ability(unit, code)) level = 1;
+    abilityAliasRef_t own = shadowmeld_own(unit, ID_ASHM);
+    if (!own.level && shadowmeld_has_carried_ability(unit, ID_ASHM)) own = (abilityAliasRef_t){ ID_ASHM, 1 };
+    if (!own.level) own = shadowmeld_own(unit, ID_AHID);
+    uint32_t const code = own.alias, level = own.level;
     float const seconds = level ? S_SpellData(code, level, field) : 0.0f;
     double const ms = (double)seconds * 1000.0 + 0.5;
     if (ms >= 1.0 && ms < (double)UINT32_MAX + 1.0) return (uint32_t)ms;
