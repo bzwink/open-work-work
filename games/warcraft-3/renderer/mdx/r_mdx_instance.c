@@ -59,6 +59,7 @@ static struct {
     uint32_t *draw_next; /* per-draw singly linked list within its batch, same capacity as draws */
     uint32_t ndraws, draw_capacity, seq;
     uint32_t textures[MDX_INSTANCE_TEXTURES], rows[MDX_INSTANCE_TEXTURES], current, max_rows;
+    uint32_t unpack; /* pixel-unpack buffer the texels go through */
     mdxInstanceStats_t stats;
 } inst;
 
@@ -125,6 +126,7 @@ void MDLX_InstanceShutdown(void) {
     FOR_LOOP(i, MDX_INSTANCE_TEXTURES) {
         if (inst.textures[i]) R_DeleteGLTextures(1, &inst.textures[i]);
     }
+    if (inst.unpack) R_Call(glDeleteBuffers, 1, &inst.unpack);
     if (inst.texels) ri.MemFree(inst.texels);
     if (inst.draws) ri.MemFree(inst.draws);
     if (inst.draw_next) ri.MemFree(inst.draw_next);
@@ -351,8 +353,15 @@ static void MDLX_InstanceUpload(void) {
     first = inst.uploaded / BZ_INSTANCE_ROW_TEXELS;
     if (used > first) {
         /* Staging past inst.count is uninitialised but never addressed by a record. */
+        /* From client memory macOS's GL waited for the GPU here, 1.3 ms a call, whichever texture of the ring it was. */
+        if (!inst.unpack) R_Call(glGenBuffers, 1, &inst.unpack);
+        R_Call(glBindBuffer, GL_PIXEL_UNPACK_BUFFER, inst.unpack);
+        R_Call(glBufferData, GL_PIXEL_UNPACK_BUFFER,
+               (GLsizeiptr)((used - first) * BZ_INSTANCE_ROW_TEXELS * sizeof(*inst.texels)),
+               inst.texels + first * BZ_INSTANCE_ROW_TEXELS, GL_STREAM_DRAW);
         R_Call(glTexSubImage2D, GL_TEXTURE_2D, 0, 0, (GLint)first, BZ_INSTANCE_ROW_TEXELS, (GLsizei)(used - first),
-               GL_RGBA, GL_FLOAT, inst.texels + first * BZ_INSTANCE_ROW_TEXELS);
+               GL_RGBA, GL_FLOAT, NULL);
+        R_Call(glBindBuffer, GL_PIXEL_UNPACK_BUFFER, 0);
     }
     inst.uploaded = inst.count;
     R_ActiveTexture(GL_TEXTURE0);

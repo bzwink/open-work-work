@@ -130,6 +130,11 @@ palette. The texture needs `texelFetch` and `gl_InstanceID`, so `GLSL=120` build
 On GLES the sampler is declared `highp` (`PRECISION_HIGH`, see `vendor/gl_shader/README.md`); the prologue's
 default `lowp` sampler would return the matrices at low precision.
 
+The texels go up once per pass through a pixel-unpack buffer that `glBufferData` replaces each time. Written from client
+memory, `glTexSubImage2D` made macOS's GL wait for the GPU: 1.3 ms a call and two calls a frame on an M2 Max, with a ring of
+3 or 12 textures alike. The buffer takes 0.04 ms, and a frame of the first Night Elf mission went from 8.8 to 5.1 ms at
+2560x1440.
+
 Which units take this path:
 
 - `MDLX_PrepareInstancing` (load time) rejects models with light nodes, ribbons, texture animations,

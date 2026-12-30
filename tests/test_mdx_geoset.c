@@ -12,6 +12,8 @@ static uint32_t depth_mask_calls, instanced_draw_calls;
 static bool test_culling; /* GL_CULL_FACE as the last glEnable/glDisable of it left it */
 static char test_blend[64]; /* the arguments of the last glBlendFunc */
 static bool test_depth_write; /* the last glDepthMask's argument */
+static bool test_unpack_bound; /* a pixel-unpack buffer is bound */
+static uint32_t test_unpack_fills, test_buffer_uploads, test_client_uploads; /* texture uploads by where they read */
 
 /* Keep material evaluation and submission intact; capture only the GPU boundary. */
 #undef R_Call
@@ -20,6 +22,16 @@ static void TestRCall(cstring_t name, cstring_t args) {
     if (!strcmp(name, "glBlendFunc")) snprintf(test_blend, sizeof(test_blend), "%s", args);
     if (!strcmp(name, "glDrawElementsInstanced")) instanced_draw_calls++;
     if (!strcmp(args, "GL_CULL_FACE")) test_culling = !strcmp(name, "glEnable");
+    if (!strncmp(args, "GL_PIXEL_UNPACK_BUFFER", 22)) {
+        if (!strcmp(name, "glBindBuffer")) test_unpack_bound = strcmp(args + 22, ", 0") != 0;
+        if (!strcmp(name, "glBufferData")) test_unpack_fills++;
+    }
+    /* A NULL source reads the bound buffer; for glTexImage2D it means no pixels, so no buffer may be bound. */
+    if (!strcmp(name, "glTexSubImage2D")) {
+        if (test_unpack_bound && strstr(args, "GL_FLOAT, NULL")) test_buffer_uploads++;
+        else test_client_uploads++;
+    }
+    if (!strcmp(name, "glTexImage2D")) T_ASSERT(!test_unpack_bound);
 }
 #define R_Call(func, ...) TestRCall(#func, #__VA_ARGS__)
 #include "games/warcraft-3/renderer/mdx/r_mdx_geoset.c"
@@ -376,6 +388,37 @@ TEST(mdx_instance, crowd_draws_one_batch_per_layer_and_texture) {
     T_EQ(drawn[0], 33u); T_EQ(drawn_instances[0], 3u);
     MDLX_InstanceEnd();
     MDLX_InstanceShutdown();
+}
+
+/* macOS's GL waits for the GPU when the instance texture is written from client memory, about 2.5 ms a frame. Each
+ * pass's texels go through a pixel-unpack buffer, which is unbound again for the uploads of others. */
+TEST(mdx_instance, texels_upload_through_an_unpack_buffer) {
+    static testCrowdModel_t t;
+    static renderEntity_t entity;
+    ri.MemAlloc = test_mem_alloc; ri.MemFree = test_mem_free;
+    test_crowd_model(&t);
+    entity = (renderEntity_t){ .model = &t.handle, .frame = 500, .oldframe = 500 };
+    tr.viewDef = (viewDef_t){ .entities = &entity, .num_entities = 1, .time = 1000 };
+    MDLX_InstanceBegin();
+    inst.max_rows = 4;
+    MDLX_InstanceBegin();
+    test_sample_count = 0;
+    test_unpack_fills = test_buffer_uploads = test_client_uploads = 0;
+    draw_count = 0;
+    tr.render_phase = RENDER_PHASE_SOLID;
+    T_ASSERT(test_crowd_submit(&entity, &t.model));
+    MDLX_InstanceFlush();
+    T_EQ(test_buffer_uploads, 1u);
+    tr.render_phase = RENDER_PHASE_ALPHA;
+    T_ASSERT(test_crowd_submit(&entity, &t.model));
+    test_alpha_flush();
+    T_EQ(test_buffer_uploads, 2u);
+    T_EQ(test_unpack_fills, 2u);
+    T_EQ(test_client_uploads, 0u);
+    T_ASSERT(!test_unpack_bound);
+    MDLX_InstanceEnd();
+    MDLX_InstanceShutdown();
+    tr.render_phase = RENDER_PHASE_SOLID;
 }
 
 /* Real-time shadows: the depth pass is the view's first, so it writes each pose and casts the opaque and
