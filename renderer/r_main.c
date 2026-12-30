@@ -605,8 +605,13 @@ static void R_ApplyWindowIcon(SDL_Window *win) {
 /* The game window, made once and again when an MSAA context is refused. Its title names the game in the taskbar,
  * Alt+Tab and window lists; it used to be empty. */
 static SDL_Window *R_CreateWindow(uint32_t width, uint32_t height, uint32_t flags) {
+#ifdef BZ_GL_METAL
+    Uint32 const api = SDL_WINDOW_METAL; /* librenderer's GL draws with Metal; SDL would load Apple's OpenGL */
+#else
+    Uint32 const api = SDL_WINDOW_OPENGL;
+#endif
     Uint32 const vis = R_VideoHidden() || (flags & VID_HIDDEN) ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN;
-    SDL_Window *win = SDL_CreateWindow("Open Work Work", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, SDL_WINDOW_OPENGL | vis | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+    SDL_Window *win = SDL_CreateWindow("Open Work Work", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, api | vis | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
     R_ApplyWindowIcon(win);
     return win;
 }

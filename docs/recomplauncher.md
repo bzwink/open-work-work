@@ -56,7 +56,7 @@ The launcher picks a release file by the system and processor words in its name:
 on Windows, the AppImage on Linux, and `open-work-work-X.Y.Z-macos-arm64.zip` on Apple Silicon macOS (over the `.dmg`).
 The installer, `Open-Work-Work-X.Y.Z-Setup.exe`, has neither word on purpose, and the FFmpeg source has `source` in its
 name, which the launcher skips. `system.linux.glibc` is 2.35 because the Linux files are built in `ubuntu:22.04`
-([the Linux build](releasing.md#the-linux-build)); `system.macos.version` is `13.0` (OpenGL 3.2 Core).
+([the Linux build](releasing.md#the-linux-build)); `system.macos.version` is `13.0` (the oldest macOS the build supports).
 
 ## Checking it
 

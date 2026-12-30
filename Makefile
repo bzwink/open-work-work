@@ -10,10 +10,12 @@ BUILD   ?= debug
 # Keep compatibility workarounds enabled unless explicitly disabled.
 COMPAT_WORKAROUNDS ?= 1
 MSAA    ?= 0
-GL_BACKEND ?= gl
 ifneq ($(OS),Windows_NT)
 	UNAME_S := $(shell uname -s)
 endif
+# Apple silicon draws with Metal (docs/renderer-metal.md); GL_BACKEND=gl builds Apple's OpenGL there. A multisampled
+# drawable and Intel Macs have only that one.
+GL_BACKEND ?= $(if $(filter Darwin-arm64-0,$(UNAME_S)-$(or $(ARCH),$(shell uname -m))-$(MSAA)),metal,gl)
 # macOS OpenGL 3.2 Core requires GLSL 150; Linux/Windows stay on GLSL 140.
 GLSL      ?= $(if $(filter Darwin,$(UNAME_S)),150,140)
 
@@ -42,14 +44,20 @@ ifeq ($(filter $(GLSL),120 140 150),)
 endif
 ifeq ($(GL_BACKEND),gles3)
 	CFLAGS += -DBZ_GL_ES3
-else ifeq ($(GL_BACKEND),gl)
+else ifneq ($(filter gl metal,$(GL_BACKEND)),)
 	ifeq ($(GLSL),120)
 		CFLAGS += -DBZ_GLSL_120
 	else ifeq ($(GLSL),150)
 		CFLAGS += -DBZ_GLSL_150
 	endif
 else
-	$(error GL_BACKEND must be gl or gles3)
+	$(error GL_BACKEND must be gl, metal or gles3)
+endif
+ifeq ($(GL_BACKEND),metal)
+	ifneq ($(UNAME_S)-$(MSAA)-$(GLSL),Darwin-0-150)
+		$(error GL_BACKEND=metal needs macOS, MSAA=0 and GLSL=150)
+	endif
+	CFLAGS += -DBZ_GL_METAL
 endif
 CFLAGS += -DBZ_MSAA_SAMPLES=$(MSAA)
 ifneq ($(MSAA),0)
@@ -146,7 +154,10 @@ else
 			CFLAGS  += -I$(HOMEBREW_PREFIX)/include
 			LDFLAGS += -L$(HOMEBREW_PREFIX)/lib
 		endif
-		LIBS      := -lSDL2 -framework AppKit -framework OpenGL
+		# With Metal, librenderer defines the GL functions: whatever draws links it, and a GL function it lacks fails
+		# the link. Tests that compile renderer sources without the library link Apple's OpenGL, as GL_LIBS.
+		GL_LIBS   := -framework OpenGL
+		LIBS      := -lSDL2 -framework AppKit $(if $(filter gl,$(GL_BACKEND)),$(GL_LIBS))
 		NET_LIBS  :=
     else ifeq ($(UNAME_S),Linux)
         LIB_EXT   := .so

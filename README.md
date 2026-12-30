@@ -57,7 +57,7 @@ plays a single-player custom game from your own 1.29.2 files in Chrome or Edge; 
 
 The launcher also offers each new release when it is out and checks the download against its SHA-256. Everyone in a
 LAN game needs the same network protocol, and the list of LAN games says who has to update. You need OpenGL 3.1 on
-Linux/Windows, OpenGL 3.2 on macOS, or OpenGL ES 3.0 on Linux handhelds.
+Linux/Windows, a Mac with Apple silicon (it draws with Metal), or OpenGL ES 3.0 on Linux handhelds.
 
 If the Windows launcher stopped at `cannot unpack share/warcraft-3/release/4.jpg`, press **F5** in the launcher.
 Once What's New shows 0.17.1 or later, choose **Update** or **Try Again**, then **Restart** when ready.
