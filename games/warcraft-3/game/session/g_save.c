@@ -3099,17 +3099,24 @@ void AttachPoolSlot(edict_t *ent, savePool_t const *pool, void *slot) {
     else memcpy((uint8_t *)ent + pool->offset, &slot, sizeof(slot));
 }
 
+/* Minimap markers are derived from the units each frame: the save stores the slot as free and the first frame after the
+ * load builds them again. Remembered camp discs went into WriteCampMemory instead. The pools ask here too: they wrote
+ * a marker's left-over route, and the load refused the whole save over a row whose edict was not in it. */
+static bool SaveKeepsEdict(edict_t const *ent) {
+    return ent->inuse && G_MinimapMarkerContact(ent) == WC3_MINIMAP_CONTACT_NONE && !G_IsStackedAmbientCarrier(ent);
+}
+
 bool WritePool(FILE *f, savePool_t const *pool) {
     uint32_t count = 0;
     void *temp = malloc(pool->size);
     if (!temp) return false;
     FOR_LOOP(i, globals.num_edicts)
-        if (g_edicts[i].inuse && SavePoolSlot(g_edicts + i, pool)) count++;
+        if (SaveKeepsEdict(g_edicts + i) && SavePoolSlot(g_edicts + i, pool)) count++;
     bool ok = SaveBytes(f, &count, sizeof(count));
     FOR_LOOP(i, globals.num_edicts) {
         void *slot = SavePoolSlot(g_edicts + i, pool);
         uint32_t index = i;
-        if (!ok || !g_edicts[i].inuse || !slot) continue;
+        if (!ok || !SaveKeepsEdict(g_edicts + i) || !slot) continue;
         memcpy(temp, slot, pool->size);
         /* The owner list link is process state for every component pool; the
          * payload tables only describe fixups and type-specific exclusions. */
@@ -3214,10 +3221,7 @@ static bool WriteGameFile(cstring_t filename, bool lasting) {
         if (!WriteClient(f, game.clients + i)) { fprintf(stderr, "WC3 SaveGame: failed at client %d\n", i); goto done; }
     }
     FOR_LOOP(i, globals.num_edicts) {
-        /* Minimap markers are derived from the units each frame: the save stores the slot as free and the first
-         * frame after the load builds them again. Remembered camp discs went into WriteCampMemory instead. */
-        bool used = g_edicts[i].inuse && G_MinimapMarkerContact(g_edicts + i) == WC3_MINIMAP_CONTACT_NONE &&
-            !G_IsStackedAmbientCarrier(g_edicts + i);
+        bool used = SaveKeepsEdict(g_edicts + i);
         if (!SaveBytes(f, &used, sizeof(used))) { fprintf(stderr, "WC3 SaveGame: failed at edict %d inuse\n", i); goto done; }
         if (used && !SaveBytes(f, &i, sizeof(i))) { fprintf(stderr, "WC3 SaveGame: failed at edict %d index\n", i); goto done; }
         if (used && !WriteEdict(f, g_edicts + i)) {
