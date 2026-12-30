@@ -26,7 +26,7 @@ static void shadowmeld_capture_write(pfWriteType_t type, void const *value) {
 }
 
 static char const shadowmeld_slk[] =
-    "ID;PWXL;N;E14;Y4;X14\n"
+    "ID;PWXL;N;E14;Y5;X14\n"
     "C;Y1;X1;K\"alias\"\nC;Y1;X2;K\"code\"\nC;Y1;X3;K\"levels\"\n"
     "C;Y1;X4;K\"Cost1\"\nC;Y1;X5;K\"Cool1\"\nC;Y1;X6;K\"Rng1\"\n"
     "C;Y1;X7;K\"Dur1\"\nC;Y1;X8;K\"HeroDur1\"\n"
@@ -38,7 +38,8 @@ static char const shadowmeld_slk[] =
     "C;Y3;X1;K\"Ahid\"\nC;Y3;X2;K\"Ahid\"\nC;Y3;X3;K\"1\"\n"
     "C;Y3;X4;K\"0\"\nC;Y3;X5;K\"0\"\nC;Y3;X6;K\"0\"\nC;Y3;X7;K\"0\"\nC;Y3;X8;K\"0\"\nC;Y3;X9;K\"1.5\"\n"
     "C;Y4;X1;K\"AInv\"\nC;Y4;X2;K\"AInv\"\nC;Y4;X3;K\"1\"\n"
-    "C;Y4;X10;K\"6\"\nC;Y4;X12;K\"1\"\nC;Y4;X13;K\"1\"\nC;Y4;X14;K\"1\"\nE\n";
+    "C;Y4;X10;K\"6\"\nC;Y4;X12;K\"1\"\nC;Y4;X13;K\"1\"\nC;Y4;X14;K\"1\"\n"
+    "C;Y5;X1;K\"Sshm\"\nC;Y5;X2;K\"Ashm\"\nC;Y5;X3;K\"1\"\nC;Y5;X10;K\"0.1\"\nE\n";
 
 typedef struct {
     slkTestData_t *rows, *old;
@@ -487,6 +488,70 @@ TEST(wc3_shadowmeld, hide_ambush_suppresses_acquisition_and_uses_same_fade) {
     T_ASSERT(!G_GetShadowMeld(fix.unit) || !G_GetShadowMeld(fix.unit)->hide_order_active);
     T_ASSERT(!S_ShadowMeldActive(fix.unit));
 
+    shadowmeld_done(&fix);
+}
+
+/* Night Elf 2 gives Tyrande, her Archers and Huntresses Sshm, "Shadow Meld (Instant)", of code Ashm. Its button did
+ * nothing and they never melded on their own. */
+TEST(wc3_shadowmeld, an_ability_of_code_ashm_hides_by_its_own_row) {
+    uint32_t const sshm = MAKEFOURCC('S', 's', 'h', 'm');
+    UnitAbilities_t const abilities = { .abilList = "Aesn,Amgl,Sshm" };
+    shadowmeldFix_t fix;
+
+    shadowmeld_setup(&fix);
+    fix.unit->data.UnitAbilities = &abilities;
+    ARRAY_COUNT(fix.unit->unit_state->overrides.added) = 0;
+    G_SetTimeOfDay(game.constants.duskTimeGameHours);
+    G_UpdateTimeOfDay();
+    T_ASSERT(unit_issueimmediateorder(fix.unit, "ambush"));
+    T_ASSERT(S_ShadowMeldHideOrdered(fix.unit));
+    T_ASSERT(S_UnitAbilityEvent(fix.unit, A_NO_ACQUIRE));
+    shadowmeld_tick(fix.unit, 1);
+    T_ASSERT(!S_ShadowMeldActive(fix.unit));
+    shadowmeld_tick(fix.unit, 100); /* its own Shm1, 0.1 s */
+    T_ASSERT(S_ShadowMeldActive(fix.unit));
+    T_ASSERT(S_UnitIsInvisibleToPlayer(fix.unit, 1));
+    S_SpellCommitCast(fix.unit, sshm, 1);
+    T_ASSERT(S_ShadowMeldActive(fix.unit));
+
+    /* The switch a script turns is the unit's own ability's, not Ashm's. */
+    game.clients[0].ps.number = 0;
+    T_ASSERT(CAbilityShadowMeld(fix.unit, A_VALIDATE, NULL));
+    G_SetPlayerAbilityAvailable(&game.clients[0], sshm, false);
+    T_ASSERT(!CAbilityShadowMeld(fix.unit, A_VALIDATE, NULL));
+    G_SetPlayerAbilityAvailable(&game.clients[0], sshm, true);
+    shadowmeld_done(&fix);
+}
+
+/* One click hides everyone selected who can, whatever their type and whichever ability they Hide by. */
+TEST(wc3_shadowmeld, one_click_hides_every_selected_unit) {
+    enum { HIDE_LEAD, HIDE_ARCHER, HIDE_AKAMA, HIDE_FOOTMAN, HIDE_OTHER, HIDE_COUNT };
+    uint32_t const sshm = MAKEFOURCC('S', 's', 'h', 'm');
+    uint32_t const codes[HIDE_COUNT] = { sshm, ID_ASHM, ID_AHID, 0, ID_ASHM };
+    edict_t *units[HIDE_COUNT], *clent = &g_edicts[0];
+    shadowmeldFix_t fix;
+
+    shadowmeld_setup(&fix);
+    clent->client = &game.clients[0]; clent->client->ps.number = 0;
+    FOR_LOOP(i, HIDE_COUNT) {
+        units[i] = i ? alloc_test_unit(i == HIDE_ARCHER ? MAKEFOURCC('e','a','r','c') : MAKEFOURCC('h','f','o','o'),
+            100.0f * i, 0) : fix.unit;
+        units[i]->s.player = 0; units[i]->svflags |= SVF_MONSTER; units[i]->stand = unit_stand;
+        units[i]->unit_state->overrides.added[0] = codes[i];
+        ARRAY_COUNT(units[i]->unit_state->overrides.added) = codes[i] ? 1 : 0;
+        unit_stand(units[i]);
+        if (i != HIDE_OTHER) G_SelectEntity(clent->client, units[i]);
+    }
+    G_SetTimeOfDay(game.constants.duskTimeGameHours);
+    G_UpdateTimeOfDay();
+    T_ASSERT(G_GetMainSelectedUnit(clent->client) == units[HIDE_LEAD]);
+    clent->client->menu.ability_code = sshm;
+    S_AbilityCommand(clent, S_AbilityItem(sshm).ability);
+    T_ASSERT(S_ShadowMeldHideOrdered(units[HIDE_LEAD]));
+    T_ASSERT(S_ShadowMeldHideOrdered(units[HIDE_ARCHER]));
+    T_ASSERT(S_ShadowMeldHideOrdered(units[HIDE_AKAMA]));
+    T_ASSERT(!S_ShadowMeldHideOrdered(units[HIDE_FOOTMAN]));
+    T_ASSERT(!S_ShadowMeldHideOrdered(units[HIDE_OTHER]));
     shadowmeld_done(&fix);
 }
 
