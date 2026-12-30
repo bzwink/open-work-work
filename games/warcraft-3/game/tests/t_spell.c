@@ -7916,6 +7916,11 @@ TEST(wc3_spell, holy_light_flag_dispatch_validates_and_heals) {
     T_FEQ(caster->mana.value, 135, 0.001f);
     T_ASSERT(!S_SpellCooldownReady(caster, MAKEFOURCC('A','H','h','b')));
     T_NULL(client->menu.on_entity_selected);
+    /* A click while the spell cools down is refused at the button: no target cursor or Cancel card opens. */
+    G_ClientCommand(clent, 2, button);
+    T_NULL(client->menu.on_entity_selected);
+    G_ClientCommand(clent, 2, select);
+    T_FEQ(target->health.value, 300, 0.001f);
     G_SetSLKRows("AbilityData", old);
     free_slk_rows(rows);
 }

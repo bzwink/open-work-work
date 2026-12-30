@@ -87,13 +87,16 @@ TEST(wc3_hit_clock, instant_shot_lands_at_the_damage_point) {
 }
 
 /* Throws a bolt of 20 at one unit a millisecond and runs `check` once it is there. */
-static void hc_bolt(cstring_t early, cstring_t check) {
+static void hc_bolt_code(cstring_t code, cstring_t early, cstring_t check) {
     edict_t *source = NULL, *target = NULL;
-    slkTestData_t *rows = parse_slk_string("ID;PWXL;N;E\nB;X3;Y2;D0\nC;Y1;X1;K\"alias\"\nC;X2;K\"code\"\nC;X3;K\"DataA1\"\n"
-                                           "C;Y2;X1;K\"AHtb\"\nC;X2;K\"AHtb\"\nC;X3;K20\nE\n");
+    char slk[160];
+    snprintf(slk, sizeof(slk),
+             "ID;PWXL;N;E\nB;X3;Y2;D0\nC;Y1;X1;K\"alias\"\nC;X2;K\"code\"\nC;X3;K\"DataA1\"\n"
+             "C;Y2;X1;K\"%s\"\nC;X2;K\"%s\"\nC;X3;K20\nE\n", code, code);
+    slkTestData_t *rows = parse_slk_string(slk);
     slkTestData_t *old = G_SetSLKRows("AbilityData", rows);
     hc_pair(&source, &target);
-    abilityitem_t item = S_AbilityItem(FS_SLKKey("AHtb"));
+    abilityitem_t item = S_AbilityItem(FS_SLKKey(code));
     spellTarget_t st = MAKE(spellTarget_t, .type = SPELL_TARGET_UNIT, .entity = target);
     T_ASSERT(S_AbilityMessage(source, A_EXECUTE, &MAKE(abilityCall_t, .item = &item, .target = &st)));
     FILTER_EDICTS(m, m->inuse && m->movetype == MOVETYPE_FLYMISSILE) m->velocity = 1.0f;
@@ -103,7 +106,11 @@ static void hc_bolt(cstring_t early, cstring_t check) {
     free_slk_rows(rows);
 }
 
+static void hc_bolt(cstring_t early, cstring_t check) { hc_bolt_code("AHtb", early, check); }
+
 TEST(wc3_hit_clock, bolt_arrives_between_timer_expiries) { hc_bolt(NULL, "checkBolt"); }
+
+TEST(wc3_hit_clock, campaign_storm_bolt_arrives_between_timer_expiries) { hc_bolt_code("ANsb", NULL, "checkBolt"); }
 
 TEST(wc3_hit_clock, earlier_timer_removes_the_bolt_target) { hc_bolt("cancelEarly", "checkCancel"); }
 #endif
