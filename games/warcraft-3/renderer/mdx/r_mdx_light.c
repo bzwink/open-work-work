@@ -196,24 +196,32 @@ static void MDLX_KeepSceneLights(rModelLight_t const *lights, int count) {
     MDLX_SceneLightsAdd(lights, count);
 }
 
-/* Up to max of the view's omni lights, nearest to centre first, into out; returns how many. A light lighting
- * centre by less than `share` (0 takes every one) is left out. */
-int MDLX_SceneLightsNear(vec3_t const *centre, float share, rModelLight_t *out, int max) {
+static int MDLX_PickSceneLights(vec3_t const *centre, float share, int *out, int max) {
     int const slot = MDLX_SceneLightsReadSlot(), n = scene_lights[slot].count;
     float dist[MDLX_SCENE_LIGHTS_MAX];
     bool used[MDLX_SCENE_LIGHTS_MAX] = { 0 };
     int count = 0;
     FOR_LOOP(i, n) {
-        used[i] = R_OmniLightShare(&scene_lights[slot].lights[i], centre) < share;
-        dist[i] = Vector3_distance(&scene_lights[slot].lights[i].pos, centre);
+        rModelLight_t const *light = &scene_lights[slot].lights[i];
+        used[i] = R_OmniLightShare(light, centre) < share;
+        dist[i] = used[i] ? 0.0f : Vector3_distance(&light->pos, centre);
     }
     while (count < max) {
         int best = -1;
         FOR_LOOP(i, n) if (!used[i] && (best < 0 || dist[i] < dist[best])) best = i;
         if (best < 0) break;
         used[best] = true;
-        out[count++] = scene_lights[slot].lights[best];
+        out[count++] = best;
     }
+    return count;
+}
+
+/* Up to max of the view's omni lights, nearest to centre first, into out; returns how many. A light lighting
+ * centre by less than `share` (0 takes every one) is left out. */
+int MDLX_SceneLightsNear(vec3_t const *centre, float share, rModelLight_t *out, int max) {
+    int picked[MDLX_SCENE_LIGHTS_MAX];
+    int const count = MDLX_PickSceneLights(centre, share, picked, MIN(max, MDLX_SCENE_LIGHTS_MAX));
+    FOR_LOOP(i, count) out[i] = scene_lights[MDLX_SceneLightsReadSlot()].lights[picked[i]];
     return count;
 }
 
@@ -246,13 +254,6 @@ int MDLX_SceneLightsForBox(box3_t const *box, float min_share, rModelLight_t *ou
         out[count++] = scene_lights[slot].lights[best];
     }
     return count;
-}
-
-/* A world model the last view's lights reach: drawn one by one, as an instanced batch carries no lights of its own. */
-bool MDLX_SceneLightsReach(mat4_t const *transform) {
-    rModelLight_t near;
-    vec3_t const origin = { transform->v[12], transform->v[13], transform->v[14] };
-    return MDLX_SceneLightsNear(&origin, MDLX_MODEL_LIGHT_SHARE, &near, 1) > 0;
 }
 
 /* Add the last view's lights that reach a model after its own (#1421): 1.29.2 lit Sheep Tag's crates with the lightning
@@ -361,4 +362,39 @@ void MDLX_SetLighting(modelProg_t *shader, mdxEntityDraw_t const *draw) {
     /* Enhanced reads relief off the texture at the battlefield's scale. A head filling the view came out in grey blotches
      * (#2889). The view's other uniforms are cached between draws, so the mode is set for every draw. */
     shader->state.scene.mode = hud ? LIGHTING_CLASSIC : tr.scene.mode;
+}
+
+static void MDLX_WorldLighting(modelLighting_t *lighting) {
+    environLight_t const *env = tr.viewDef.entityLight.valid ? &tr.viewDef.entityLight : &tr.viewDef.terrainLight;
+    if (!R_LightingFromEnviron(env, lighting) || !lighting->count) MDLX_DefaultSun(lighting, false);
+}
+
+/* The view's lights that reach a world model, the same ones MDLX_AddSceneLights gives it, as one number: models of
+ * equal sets are lit alike and share an instanced batch. Nine bits hold a light's index + 1, in rising order. */
+uint64_t MDLX_SceneLightSet(mat4_t const *transform) {
+    vec3_t const origin = { transform->v[12], transform->v[13], transform->v[14] };
+    int picked[BZ_MODEL_LIGHT_MAX];
+    modelLighting_t world;
+    uint64_t set = 0;
+    int count;
+    if (!MDLX_SceneLightsCount()) return 0;
+    MDLX_WorldLighting(&world);
+    count = MDLX_PickSceneLights(&origin, MDLX_MODEL_LIGHT_SHARE, picked,
+                                 MIN(BZ_MODEL_LIGHT_MAX - (int)world.count, MDLX_LIGHT_SET_MAX));
+    for (int i = 1; i < count; i++)
+        for (int k = i; k > 0 && picked[k] < picked[k - 1]; k--) {
+            int const swap = picked[k];
+            picked[k] = picked[k - 1], picked[k - 1] = swap;
+        }
+    FOR_LOOP(i, count) set |= (uint64_t)(picked[i] + 1) << (i * MDLX_LIGHT_SET_BITS);
+    return set;
+}
+
+void MDLX_SetLightSet(modelProg_t *shader, uint64_t set) {
+    modelLighting_t lighting;
+    MDLX_WorldLighting(&lighting);
+    for (; set && lighting.count < BZ_MODEL_LIGHT_MAX; set >>= MDLX_LIGHT_SET_BITS)
+        lighting.lights[lighting.count++] =
+            scene_lights[MDLX_SceneLightsReadSlot()].lights[(set & ((1u << MDLX_LIGHT_SET_BITS) - 1)) - 1];
+    R_SetModelLighting(shader, &lighting);
 }

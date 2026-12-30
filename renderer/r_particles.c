@@ -1,5 +1,6 @@
 #include "r_local.h"
 #include "r_shader.h"
+#include "r_emit.h"
 
 #define NUM_PARTICLE_VERTICES 6
 #define MAX_PARTICLES 10000
@@ -164,7 +165,7 @@ cparticle_t *R_SpawnParticle(void) {
     p->use_uv_phases = false;
     p->priority = 0;
     p->rank = 0;
-    p->placed = p->drawn = p->fogged = false;
+    p->placed = p->drawn = p->fogged = p->glow = false;
     p->uv_start = p->uv_mid = p->uv_end = 0;
     p->uv_life_start = p->uv_life_end = p->uv_life_repeat = 0;
     p->uv_decay_start = p->uv_decay_end = p->uv_decay_repeat = 0;
@@ -461,6 +462,55 @@ color32_t FX_BlendColor(cparticle_t const *p) {
     } else {
         return FX_LerpColor(p->color[0], p->color[1], k / MAX(t, 0.0001f));
     }
+}
+
+static vec3_t R_ParticleOrigin(cparticle_t const *p) {
+    float const t = p->time, half_t2 = 0.5f * t * t;
+    return (vec3_t){
+        p->org.x + p->vel.x * t + p->accel.x * half_t2,
+        p->org.y + p->vel.y * t + p->accel.y * half_t2,
+        p->org.z + p->vel.z * t + p->accel.z * half_t2,
+    };
+}
+
+/* The light follows the particles and not the emitter: a blast flares, a missile's light flies with it, and both fade
+ * out with the last sparks after their model is gone. */
+uint32_t R_ParticleGlows(particleGlow_t *out, uint32_t max) {
+    static uint16_t slots[PARTICLE_GROUP_SLOTS]; /* a light's index + 1 */
+    static uint32_t owner[MAX_PARTICLES];
+    uint32_t count = 0;
+    memset(slots, 0, sizeof(slots));
+    FOR_EACH_LIST(cparticle_t, p, active_particles) {
+        if (!p->glow || !p->placed || !p->texture) continue;
+        uint32_t slot = (p->emitter_id * 2654435761u >> 16) & (PARTICLE_GROUP_SLOTS - 1u);
+        while (slots[slot] && owner[slots[slot] - 1] != p->emitter_id) slot = (slot + 1u) & (PARTICLE_GROUP_SLOTS - 1u);
+        if (!slots[slot]) {
+            if (count == max) continue;
+            out[count] = (particleGlow_t){ 0 };
+            owner[count] = p->emitter_id;
+            slots[slot] = (uint16_t)++count;
+        }
+        particleGlow_t *glow = &out[slots[slot] - 1];
+        color32_t const col = FX_BlendColor(p), tex = p->texture->glow;
+        float const size = p->size_value_scale * FX_BlendFloat(p->size, p->time * p->size_time_scale, BYTE2FLOAT(p->midtime));
+        float const area = 4.0f * size * size * BYTE2FLOAT(col.a);
+        vec3_t const add = { area * BYTE2FLOAT(col.r) * BYTE2FLOAT(tex.r), area * BYTE2FLOAT(col.g) * BYTE2FLOAT(tex.g),
+                             area * BYTE2FLOAT(col.b) * BYTE2FLOAT(tex.b) };
+        float const flux = MAX(add.x, MAX(add.y, add.z));
+        vec3_t const org = R_ParticleOrigin(p), at = Vector3_scale(&org, flux);
+        glow->pos = Vector3_add(&glow->pos, &at);
+        glow->color = Vector3_add(&glow->color, &add);
+        glow->flux += flux;
+    }
+    FOR_LOOP(i, count) {
+        particleGlow_t *glow = &out[i];
+        float const peak = MAX(glow->color.x, MAX(glow->color.y, glow->color.z));
+        if (peak <= 0.0f) continue;
+        glow->pos = Vector3_scale(&glow->pos, 1.0f / glow->flux);
+        glow->color = Vector3_scale(&glow->color, 1.0f / peak);
+        glow->flux = peak;
+    }
+    return count;
 }
 
 /* One VBO replacement owns the whole pass; material runs draw ranges without replacing in-flight data. */

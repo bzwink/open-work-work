@@ -7,6 +7,11 @@
 
 #define R_EMIT_PARTICLE_BUDGET 256 // particles per emitter per render call; bounds CPU work for extreme authored rates
 
+/* The living glow particles of one emitter as one light: colour of peak 1, and how much light they give together
+ * (world units squared of full white). */
+typedef struct { vec3_t pos, color; float flux; } particleGlow_t;
+uint32_t R_ParticleGlows(particleGlow_t *out, uint32_t max);
+
 /* Preserve sub-unit authored sizes in the shared compact particle curve. */
 static inline void R_EncodeParticleSize(cparticle_t *particle, float const values[3]) {
     float peak = MAX(values[0], MAX(values[1], values[2]));

@@ -526,6 +526,8 @@ void R_ReleaseTexture(texture_t *texture) {
     ri.MemFree(texture);
 }
 
+#define R_GLOW_SAMPLES 1024 // texels; enough for the mean colour of a particle sheet
+
 /* The format describes the supplied bytes, never the host OS; unsupported BGRA preserves the caller's buffer. */
 void R_LoadTextureMipLevel(texture_t *texture, texMip_t const *mip) {
     GLenum format = GL_RGBA, internal = GL_RGBA;
@@ -545,6 +547,13 @@ void R_LoadTextureMipLevel(texture_t *texture, texMip_t const *mip) {
             /* Team-colour images are solid; most others differ within a few texels. */
             while (i < count && !memcmp(&texels[i], &pixel, sizeof(pixel))) i++;
             texture->solid = i == count;
+            size_t const step = MAX(count / R_GLOW_SAMPLES, 1) | 1; /* odd: walks every column of a power-of-two image */
+            uint32_t sum[3] = { 0 }, taken = 0;
+            for (i = 0; i < count; i += step, taken += 255) {
+                sum[0] += texels[i].r * texels[i].a, sum[1] += texels[i].g * texels[i].a, sum[2] += texels[i].b * texels[i].a;
+            }
+            texture->glow = (color32_t){ sum[0] / taken, sum[1] / taken, sum[2] / taken, 255 };
+            if (mip->format == PIXEL_BGRA) texture->glow = (color32_t){ texture->glow.b, texture->glow.g, texture->glow.r, 255 };
         }
     }
     if (mip->format == PIXEL_BGRA) {

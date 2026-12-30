@@ -285,7 +285,7 @@ TEST(renderer_model, affine_frustum_box_preserves_inverted_bounds) {
     }
 }
 
-static char shader_src[16384];
+static char shader_src[32768];
 static void reset_shader(void);
 static rect_t backdrop_uv, backdrop_rect;
 static bool backdrop_repeat;

@@ -115,6 +115,7 @@ typedef struct vertex {
 
 struct texture {
     color32_t first_pixel; /* Decoded level-zero texel, for authored solid-color assets. */
+    color32_t glow; /* mean colour of level zero as an additive layer adds it: alpha multiplied in */
     bool has_first_pixel;
     bool solid; /* every level-zero texel equals first_pixel: drawing it equals a first_pixel-tinted white quad */
     uint8_t levels; /* mip levels uploaded without a gap from level 0 (R_SetMipChain); more than 1 samples them */

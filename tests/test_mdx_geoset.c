@@ -73,7 +73,8 @@ void MDLX_SetViewState(modelProg_t *shader) { (void)shader; }
 /* r_war3map_bounds.c's rule needs a map; the instancing test needs only one model outside and one in. */
 float R_W3BoundaryObject(renderEntity_t const *entity) { return entity->origin.x <= MDX_TEST_BOUNDARY_X ? 1.0f : 0.0f; }
 void MDLX_SetLighting(modelProg_t *shader, mdxEntityDraw_t const *draw) { (void)shader; T_NULL(draw); }
-bool MDLX_SceneLightsReach(mat4_t const *transform) { (void)transform; return false; }
+uint64_t MDLX_SceneLightSet(mat4_t const *transform) { (void)transform; return 0; }
+void MDLX_SetLightSet(modelProg_t *shader, uint64_t set) { (void)shader; (void)set; }
 #define TEST_TRAIL_VERTS 12u // a strip of two quads; no test geoset has four triangles beside one
 /* The trails themselves live in r_mdx_ribbons.c (tested in test-renderer-model). */
 uint32_t MDLX_EmitRibbonVertices(mdxModel_t *model, renderEntity_t const *entity, mat4_t const *model_matrix,

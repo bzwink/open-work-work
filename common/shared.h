@@ -1627,6 +1627,7 @@ typedef struct particle_s {
     uint8_t columns;
     uint8_t rows;
     uint8_t blend_mode;
+    bool glow;          /* lights the world around it (R_ParticleGlows): additive, from a model without a light */
     uint16_t uv_start;  /* optional atlas frame curve; disabled unless use_uv_curve is set */
     uint16_t uv_mid;
     uint16_t uv_end;

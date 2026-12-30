@@ -639,7 +639,10 @@ void MDLX_SceneLightsAdd(rModelLight_t const *lights, int count);
 int MDLX_SceneLightsCount(void);
 int MDLX_SceneLightsNear(vec3_t const *centre, float share, rModelLight_t *out, int max);
 int MDLX_SceneLightsForBox(box3_t const *box, float min_share, rModelLight_t *out, int max);
-bool MDLX_SceneLightsReach(mat4_t const *transform);
+#define MDLX_LIGHT_SET_BITS 9 // bits; one of MDLX_SCENE_LIGHTS_MAX lights, or none
+#define MDLX_LIGHT_SET_MAX 7 // lights; what 64 bits hold, and a sun beside them fills BZ_MODEL_LIGHT_MAX
+uint64_t MDLX_SceneLightSet(mat4_t const *transform);
+void MDLX_SetLightSet(modelProg_t *shader, uint64_t set);
 color32_t R_W3LitColor(environLight_t const *light, color32_t color);
 mdxSequence_t const *MDLX_FindSequenceByName(mdxModel_t const *model, cstring_t name);
 uint32_t MDLX_CollectAttachmentPositions(mdxModel_t const *model, mat4_t const *model_matrix,
