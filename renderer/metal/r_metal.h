@@ -134,6 +134,7 @@ typedef struct {
     _Atomic uint64_t done;
     bool flip;
     int targetH, targetW, interval;
+    bool hdr; /* the window takes values above 1 (r_metal_hdr.m) */
     /* bindings and state */
     GLuint array, elements_, copyRead, unpack, pack, vao, prog, readFbo, drawFbo, rbo, unit, units[MGL_UNITS];
     bool blend, cull, depthTest, scissor, poly, a2c, dmask, cmask[4];

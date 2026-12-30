@@ -213,7 +213,7 @@ void Mgl_NeedBack(void) {
     if (mgl.back && mgl.back.width == w && mgl.back.height == h)
         return;
     w = MAX(w, 1), h = MAX(h, 1);
-    mgl.back = Mgl_NewTexture(MTLPixelFormatBGRA8Unorm, w, h, 1, true, false);
+    mgl.back = Mgl_NewTexture(mgl.layer.pixelFormat, w, h, 1, true, false);
     mgl.backDepth = Mgl_NewTexture(MTLPixelFormatDepth32Float, w, h, 1, true, false);
 }
 /* Opens a pass on the bound draw framebuffer; clears given here cost nothing. */

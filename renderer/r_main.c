@@ -896,7 +896,7 @@ void R_InitRenderer(uint32_t width, uint32_t height, uint32_t flags) {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, 1);
     bool ten = hdr && !requested_msaa && R_HDRRequest10();
-    if (hdr && !ten) fprintf(stderr, "HDR: requires native Wayland, desktop GL and MSAA off. Using SDR\n");
+    if (hdr && !ten) fprintf(stderr, "HDR: requires " R_HDR_NEEDS ". Using SDR\n");
     R_WindowChannels(ten);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 #ifdef BZ_GL_ES3

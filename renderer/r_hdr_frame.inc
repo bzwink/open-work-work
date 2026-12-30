@@ -2,6 +2,7 @@
 #define SHADER_TYPE postState_t
 static shader_desc_t const sd_hdr = R_POST_DESC("post_hdr",
     R_HDR_TONE_GLSL
+    R_HDR_OUTPUT_GLSL
     /* A small patch to the left of the options window in absolute nits, bypassing shoulder and gamma. */
     "float hdr_patch(vec2 uv) {\n"
     "  if (u_pattern == 1) return u_nits.x;\n"
@@ -19,7 +20,7 @@ static shader_desc_t const sd_hdr = R_POST_DESC("post_hdr",
     "    if (all(greaterThanEqual(patchUV, vec2(0.0))) && all(lessThan(patchUV, vec2(1.0)))) {\n"
     "      vec3 patchNits = vec3(hdr_patch(patchUV));\n"
     "      if (u_capture != 0) return vec4(sqrt(patchNits / (u_pattern == 2 ? u_nits.y : u_nits.x)), 1.0);\n"
-    "      return vec4(hdr_pq(patchNits), 1.0);\n"
+    "      return hdr_output(patchNits);\n"
     "    }\n"
     "    if (all(greaterThan(patchUV, vec2(-0.08))) && all(lessThan(patchUV, vec2(1.08))))\n"
     "      return vec4(0.0, 0.0, 0.0, 1.0);\n"
@@ -33,7 +34,7 @@ static shader_desc_t const sd_hdr = R_POST_DESC("post_hdr",
     "    bool hot = max(c.r, max(c.g, c.b)) > 1.0;\n"
     "    return vec4(hot ? vec3(1.0, 0.4, 0.0) : vec3(y * 0.65), 1.0);\n"
     "  }\n"
-    "  return vec4(hdr_pq(hdr_nits(c, u_nits)), 1.0);\n"
+    "  return hdr_output(hdr_nits(c, u_nits));\n"
     "}\n");
 #undef SHADER_TYPE
 
@@ -82,7 +83,11 @@ GLuint R_HDRBegin(GLuint drawable, float displayPeak) {
     float const peak = preview ? 10000 : displayPeak;
     if (!peak || tr.msaa_samples || hdr_frame.failed || !tr.drawableSize.width || !tr.drawableSize.height)
         return R_HDRBypass(drawable);
+#ifdef R_HDR_WHITE
+    int white = R_HDR_WHITE;
+#else
     int white = R_PostCvar("r_hdr_white", "160");
+#endif
     int limit = R_PostCvar("r_hdr_peak", "0");
     state->nits = MAKE(vec2_t, MAX(80, MIN(250, white)), HDR_Peak(peak, limit));
     if (!preview && state->nits.y <= state->nits.x) return R_HDRBypass(drawable);
@@ -111,7 +116,12 @@ int R_HDRPeak(void) { return hdr_frame.active ? (int)R_HDRDisplayPeak() : 0; }
 void R_CalibrateHDR(hdrCalibration_t const *preview) {
     postState_t *state = &hdr_frame.output.state;
     if (state->preview) return;
-    state->nits = MAKE(vec2_t, preview->white, preview->peak);
+#ifdef R_HDR_WHITE
+    float const white = R_HDR_WHITE; /* the slider's nits are not this display's, as in R_HDRBegin */
+#else
+    float const white = preview->white;
+#endif
+    state->nits = MAKE(vec2_t, white, preview->peak);
     state->pattern = (int)preview->page;
 }
 
@@ -156,7 +166,7 @@ GLuint R_HDREnd(void) {
         vec2_t const nits = hdr_frame.output.state.nits;
         R_HDRSignal(true);
         hdr_frame.active = true;
-        fprintf(stderr, "HDR: Rec.2020 PQ, paper white %.0f nits, peak %.0f nits\n", nits.x, nits.y);
+        fprintf(stderr, "HDR: " R_HDR_SPACE ", paper white %.0f nits, peak %.0f nits\n", nits.x, nits.y);
     }
     return hdr_frame.drawable;
 }
