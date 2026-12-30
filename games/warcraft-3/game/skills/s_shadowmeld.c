@@ -37,6 +37,17 @@ static bool shadowmeld_has_akama(edict_t const *unit) {
     return unit && shadowmeld_own(unit, ID_AHID).level != 0;
 }
 
+static abilityAliasRef_t shadowmeld_any(edict_t const *unit) {
+    abilityAliasRef_t own = shadowmeld_own(unit, ID_ASHM);
+    if (!own.level && shadowmeld_has_carried_ability(unit, ID_ASHM)) own = (abilityAliasRef_t){ ID_ASHM, 1 };
+    return own.level ? own : shadowmeld_own(unit, ID_AHID);
+}
+
+uint32_t S_ShadowMeldCode(edict_t const *unit) {
+    abilityAliasRef_t const own = unit ? shadowmeld_any(unit) : (abilityAliasRef_t){ 0 };
+    return own.level ? own.alias : 0;
+}
+
 static bool shadowmeld_has_ability(edict_t const *unit) {
     return shadowmeld_has_standard(unit) || shadowmeld_has_akama(unit);
 }
@@ -152,9 +163,7 @@ void S_ShadowMeldBreak(edict_t *unit) {
 /* Shm1 (DataA) is the stationary fade. Zero Shm2 (DataB) gives no additional night wait. */
 static uint32_t shadowmeld_duration_ms(edict_t const *unit, uint32_t field) {
     static uint32_t bad_code[2], bad_level[2];
-    abilityAliasRef_t own = shadowmeld_own(unit, ID_ASHM);
-    if (!own.level && shadowmeld_has_carried_ability(unit, ID_ASHM)) own = (abilityAliasRef_t){ ID_ASHM, 1 };
-    if (!own.level) own = shadowmeld_own(unit, ID_AHID);
+    abilityAliasRef_t const own = shadowmeld_any(unit);
     uint32_t const code = own.alias, level = own.level;
     float const seconds = level ? S_SpellData(code, level, field) : 0.0f;
     double const ms = (double)seconds * 1000.0 + 0.5;

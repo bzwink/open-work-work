@@ -523,6 +523,38 @@ TEST(wc3_shadowmeld, an_ability_of_code_ashm_hides_by_its_own_row) {
     shadowmeld_done(&fix);
 }
 
+/* One click hides everyone selected who can, whatever their type and whichever ability they Hide by. */
+TEST(wc3_shadowmeld, one_click_hides_every_selected_unit) {
+    enum { LEAD, ARCHER, AKAMA, FOOTMAN, OTHER, COUNT };
+    uint32_t const sshm = MAKEFOURCC('S', 's', 'h', 'm');
+    uint32_t const codes[COUNT] = { sshm, ID_ASHM, ID_AHID, 0, ID_ASHM };
+    edict_t *units[COUNT], *clent = &g_edicts[0];
+    shadowmeldFix_t fix;
+
+    shadowmeld_setup(&fix);
+    clent->client = &game.clients[0]; clent->client->ps.number = 0;
+    FOR_LOOP(i, COUNT) {
+        units[i] = i ? alloc_test_unit(i == ARCHER ? MAKEFOURCC('e','a','r','c') : MAKEFOURCC('h','f','o','o'), 100.0f * i, 0) :
+            fix.unit;
+        units[i]->s.player = 0; units[i]->svflags |= SVF_MONSTER; units[i]->stand = unit_stand;
+        units[i]->unit_state->overrides.added[0] = codes[i];
+        ARRAY_COUNT(units[i]->unit_state->overrides.added) = codes[i] ? 1 : 0;
+        unit_stand(units[i]);
+        if (i != OTHER) G_SelectEntity(clent->client, units[i]);
+    }
+    G_SetTimeOfDay(game.constants.duskTimeGameHours);
+    G_UpdateTimeOfDay();
+    T_ASSERT(G_GetMainSelectedUnit(clent->client) == units[LEAD]);
+    clent->client->menu.ability_code = sshm;
+    S_AbilityCommand(clent, S_AbilityItem(sshm).ability);
+    T_ASSERT(S_ShadowMeldHideOrdered(units[LEAD]));
+    T_ASSERT(S_ShadowMeldHideOrdered(units[ARCHER]));
+    T_ASSERT(S_ShadowMeldHideOrdered(units[AKAMA]));
+    T_ASSERT(!S_ShadowMeldHideOrdered(units[FOOTMAN]));
+    T_ASSERT(!S_ShadowMeldHideOrdered(units[OTHER]));
+    shadowmeld_done(&fix);
+}
+
 TEST(wc3_shadowmeld, hide_toggle_state_tracks_explicit_hide) {
     shadowmeldFix_t fix;
     abilityitem_t item;
