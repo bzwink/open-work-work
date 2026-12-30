@@ -472,6 +472,8 @@ static int harvest_tree_worker_load(edict_t *target) {
     return load;
 }
 
+bool S_HarvestTreeCrowded(edict_t *tree) { return harvest_tree_worker_load(tree) >= HARVEST_TREE_WORKER_CAP; }
+
 static void harvest_route_failed(edict_t *ent, cstring_t reason) {
     edict_t *failed = ent->goalentity;
     edict_t *other = find_reachable_replacement_tree(ent, failed);
@@ -1056,7 +1058,7 @@ void harvest_start(edict_t *self, edict_t *target) {
     /* Plan ahead instead of waiting for the crowd: if the clicked tree already
      * has enough workers, this worker goes straight to a nearby tree. */
     if (target && target->targtype == TARG_TREE && !M_IsDead(target) &&
-        harvest_tree_worker_load(target) >= HARVEST_TREE_WORKER_CAP) {
+        S_HarvestTreeCrowded(target)) {
         edict_t *other = find_adjacent_harvest_tree(self, target);
         if (other) target = other;
     }

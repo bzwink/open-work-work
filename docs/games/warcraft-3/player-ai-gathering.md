@@ -263,6 +263,14 @@ Only `treectlxq4` is a valid min-heap of straight-line distances. In the other f
 nearer than its parent (`treectlxq1`'s fifth, 590 under 604). Use the actual positions read back
 from JASS when checking the trip from each tree.
 
+### Trees the map protects
+
+Night Elf 3 makes every tree round the Undead base invulnerable and orders three Ghouls to the trees that hide Furion,
+with a Graveyard beside them. The first wood pass sent two of them to listed trees that never fell, and "Trees Remaining"
+stayed at 99. When the listed tree is invulnerable, `G_BotOpenTree` (`ai/g_bot_tree.c`) lets a worker that harvests a tree
+that can fall go on there. Any other gets the tree nearest a lumber drop-off, two workers to a tree. How 1.29.2 passes
+such trees over was not measured. Tests are in `t_ai_protected_wood.c`.
+
 ### Which worker a pass sends
 
 A pass sends its idle workers **newest first**, whatever their distance from the hall: `G_BotHarvest` takes the free
