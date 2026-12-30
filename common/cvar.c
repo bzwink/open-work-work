@@ -830,7 +830,7 @@ void Cvar_Init(void) {
     Cvar_GetD("r_render_scale",   "100",               CVAR_ARCHIVE | CVAR_UI,
               "3D render scale percentage; UI remains at native resolution");
     Cvar_GetD("r_upscale",        "0",                 CVAR_ARCHIVE | CVAR_UI,
-              "how a reduced r_render_scale reaches the screen: 0=bilinear, 1=AMD FSR 1 (EASU)");
+              "how a reduced r_render_scale reaches the screen: 0=bilinear, 1=AMD FSR 1 (EASU), 2=Apple MetalFX, or FSR 1 where there is none");
     Cvar_GetD("r_sharpen",        "0",                 CVAR_ARCHIVE | CVAR_UI,
               "3D view sharpening (AMD FSR 1 RCAS): 0=off .. 100=strongest");
     Cvar_GetD("r_fxaa",           "0",                 CVAR_ARCHIVE | CVAR_UI, "FXAA on the 3D view: 0=off, 1=on");
