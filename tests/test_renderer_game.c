@@ -450,6 +450,8 @@ void MDX_RenderModel(renderEntity_t const *entity, mdxModel_t const *model, mat4
 /* r_mdx_instance.c is not linked here: count the view's crowd-batch lifecycle instead. */
 static uint32_t test_instance_begins, test_instance_flushes, test_instance_ends, test_instance_shutdowns;
 static uint32_t test_instance_end_order;
+bool R_LocalShadowMisses(renderEntity_t const *entity) { (void)entity; return false; }
+bool R_LocalShadowSource(renderEntity_t const *entity) { (void)entity; return false; }
 void MDLX_InstanceBegin(void) { test_instance_begins++; }
 void MDLX_InstanceFlush(void) { test_instance_flushes++; }
 void MDLX_InstanceEnd(void) { test_instance_ends++; test_instance_end_order = ++test_alpha_draw_order; }

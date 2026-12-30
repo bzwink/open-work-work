@@ -241,6 +241,7 @@ void R_DrawEntities(void) {
             R_DrawSplatRects();
             R_Call(glEnable, GL_DEPTH_TEST);
         }
+        if (R_LocalShadowMisses(ent)) continue;
         R_UpdateEntityPresentation(ent);
         bool in_view = R_EntityInView(ent);
         R_SolidVisibilityRecord(i, in_view);
@@ -516,7 +517,7 @@ void R_DrawEntity(renderEntity_t const *entity, bool shad) {
 
     /* The depth pass draws casters only. */
     if (tr.render_phase == RENDER_PHASE_LIGHTS) {
-        if (shad && !(entity->flags & RF_NO_SHADOW))
+        if (shad && !(entity->flags & RF_NO_SHADOW) && !R_LocalShadowSource(entity))
             R_RenderModel(entity);
         return;
     }

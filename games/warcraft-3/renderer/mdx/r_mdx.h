@@ -636,6 +636,7 @@ bool MDLX_SampleFirstLight(model_t const *model, float ratio, rModelLight_t *out
 #define MDLX_TERRAIN_LIGHT_SHARE 0.005f // ratio; omni share below ~1.3/255 on a terrain chunk is invisible and skipped
 void MDLX_SceneLightsBegin(void);
 void MDLX_SceneLightsBeginView(void);
+rModelLight_t *MDLX_SceneLights(int *count); /* the current view's, for r_local_shadow.c to give them shadows */
 void MDLX_SceneLightsAdd(rModelLight_t const *lights, int count);
 int MDLX_SceneLightsCount(void);
 int MDLX_SceneLightsNear(vec3_t const *centre, float share, rModelLight_t *out, int max);

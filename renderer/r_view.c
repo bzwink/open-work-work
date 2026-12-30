@@ -221,7 +221,7 @@ static void R_RenderFrameNative(viewDef_t const *viewDef) {
     R_ActiveTexture(GL_TEXTURE0);
     /* Layout-provided model cameras have no world shadow pass either. */
     if (!(tr.viewDef.rdflags & (RDF_USE_ENTITY_CAMERA | RDF_NOWORLDMODEL)) && R_ShadowMode() == SHADOWS_REALTIME)
-        R_RenderShadowMap();
+        R_RenderShadowMap(), R_RenderLocalShadows();
     particleScene_t temporary_particles = {0};
     bool const retain_camera_particles = (tr.viewDef.rdflags & RDF_ISOLATED_PARTICLES) != 0;
     bool const discard_suppressed_particles =

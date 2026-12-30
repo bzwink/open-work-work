@@ -55,6 +55,7 @@ static GLuint pixels_texture(void) {
 }
 
 #include "tests/test_enhanced_light.inc"
+#include "tests/test_local_shadow.inc"
 #include "tests/test_renderer_hdr_pixels.inc"
 #include "tests/test_renderer_post_scene.inc"
 #include "tests/test_terrain_relief.inc"
