@@ -81,6 +81,8 @@ TEST(wc3_research_ability_buttons, profile_research_dims_commands_and_passives_u
         uint32_t const tech = FS_SLKKey(test->tech);
         bool const flare = !strcmp(test->code, "Afla");
         edict_t *ent = alloc_test_unit(FS_SLKKey(test->unit), 0, 0);
+        ent->svflags |= SVF_MONSTER;
+        ent->health.value = ent->health.max_value = 500;
         ent->s.player = client->ps.number;
         ent->data.UnitBalance = &test->balance;
         ent->data.UnitAbilities = &test->abilities;
