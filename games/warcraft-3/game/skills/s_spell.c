@@ -1331,7 +1331,8 @@ static void spell_commit(edict_t *caster, uint32_t code, uint32_t level, edict_t
     S_HumanBreakInvisibility(caster);
     S_PermanentInvisibilityReveal(caster);
     S_UnitStatusAbilityEvent(caster, A_SPELL_COMMIT, &call);
-    if (code != MAKEFOURCC('A', 's', 'h', 'm') && code != MAKEFOURCC('A', 'h', 'i', 'd'))
+    uint32_t const base = G_AbilityCode(code); // Night Elf 2's Hide is Sshm, of code Ashm
+    if (base != MAKEFOURCC('A', 's', 'h', 'm') && base != MAKEFOURCC('A', 'h', 'i', 'd'))
         S_ShadowMeldBreak(caster);
     if (source_item) G_StartItemCooldown(caster, source_item, code, level);
     else if (!spell_cools_after_end(committed.ability)) S_SpellStartCooldown(caster, code, level);
@@ -2964,6 +2965,15 @@ static void spell_no_target_execute(edict_t *clent) {
     uint32_t const options = spell_channel_options(code, S_SpellLevel(caster, code));
 
     spell_no_target_cast(clent, caster, code, source_item);
+    /* Hide goes to everyone selected who has one, each by its own ability: Tyrande's click left her Archers without the
+     * order, and they shot at whatever came near. The mixed selection is not measured in 1.29.2. */
+    if (!source_item && S_ShadowMeldCode(caster) == code) {
+        FOR_CONTROLLABLE_SELECTED_UNITS(clent->client, ent) {
+            uint32_t const own = ent != caster ? S_ShadowMeldCode(ent) : 0;
+            if (own && G_IsUnitAbilityAvailable(ent, own)) spell_no_target_cast(clent, ent, own, NULL);
+        }
+        return;
+    }
     if (source_item || !options || (options & CHANNEL_UNIQUE_CAST) || G_UnitIsHero(caster)) return;
     FOR_CONTROLLABLE_SELECTED_UNITS(clent->client, ent)
         if (ent != caster && ent->class_id == caster->class_id && G_UnitAbilityLevel(ent, code))

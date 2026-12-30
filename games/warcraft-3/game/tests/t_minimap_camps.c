@@ -381,6 +381,8 @@ TEST(wc3_minimap_camps, markers_stay_out_of_saves_and_come_back_after_a_load) {
     marker = mmc_contact_at(0, 600.0f, 600.0f, WC3_MINIMAP_CONTACT_CREEP_CAMP);
     T_NOT_NULL(marker);
     number = marker->s.number;
+    /* Saves of Night Elf 1 held the route of an edict they had left out, and the load refused them. */
+    marker->route = G_AllocRoute();
     T_ASSERT(WriteGame(filename));
     T_ASSERT(ReadGame(filename));
     T_ASSERT(!g_edicts[number].inuse);

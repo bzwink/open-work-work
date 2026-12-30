@@ -90,13 +90,16 @@ qm1, qm3, qm4 and qm6, 800x600, 2026-12-13; test `wc3_quest_dialog_text.*`, #877
 | `QuestDetailsTitle` (gold, over the box) | the selected quest's title; `UNDISCOVERED_QUEST` for one not yet discovered. The FDF's "A Quest" says "filled in by game code" |
 | `QuestDisplay` | its description; `QUESTNOTDISCOVERED` ("Quest Not Yet Discovered") for one not yet discovered |
 | `QuestItemListContainer` | its objectives; none for one not yet discovered (probe qm7: a hidden quest's "Secret objective" is not listed) |
-| `QuestListItemIconContainer` | the `QuestSetIconPath` art; a plain green square (0,255,0) for a discovered quest with no icon path or one naming no file; `UndiscoveredQuestIcon`'s "?" only for an undiscovered quest |
+| `QuestListItemIconContainer` | the `QuestSetIconPath` art; a `.tga` path finds the `.blp` made from it, as the campaigns name theirs; a plain green square (0,255,0) for a discovered quest with no icon path or one naming no file; `UndiscoveredQuestIcon`'s "?" only for an undiscovered quest |
 
 The map's name is never shown. Ours draws the green square as `Textures\white.blp`
 tinted through the frame's colour, after `Game_FileExists` finds no file (logged
 once per path). Before #877 ours put the quest's title at the top, the
 loading-screen title under it, "Quest Description" over the box and the "?" for
 any quest without an icon.
+
+A row's title sits where `QuestListItemTitle` puts it, with no offset of ours (probes
+qm1 and qm4). Ours drew it 0.005 lower, over a finished quest's "(Completed)".
 
 The selected quest also renders:
 
