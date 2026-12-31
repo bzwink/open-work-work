@@ -1,4 +1,5 @@
 #include "r_mdx.h"
+#include "../w3m/r_war3map.h"
 #include "renderer/r_local.h"
 
 bool MDLX_EvaluateLight(mdxModel_t const *model,
@@ -342,6 +343,8 @@ void MDLX_SetLighting(modelProg_t *shader, mdxEntityDraw_t const *draw) {
     bool const hud = portrait && (tr.viewDef.rdflags & RDF_PORTRAIT);
     environLight_t const *env = tr.viewDef.entityLight.valid ? &tr.viewDef.entityLight : &tr.viewDef.terrainLight;
 
+    /* Under the unit light a cave entrance stood in the cliffs as a dark square. */
+    if (draw && tr.viewDef.terrainLight.valid && R_W3IsFittedModel(draw->model)) env = &tr.viewDef.terrainLight;
     /* A local light adds to daylight. Choosing the sun after collecting lights let a single nearby torch
      * replace both sun and ambient in a world without DNC, turning the sides facing away from it black. */
     if (!R_LightingFromEnviron(portrait ? NULL : env, &lighting) && !portrait && !(tr.viewDef.rdflags & RDF_NOWORLDMODEL))

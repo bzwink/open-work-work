@@ -625,6 +625,7 @@ const shader_desc_t sd_model = {
         "}\n"
         "#endif\n"
         BZ_FOW_OBJECT_GLSL
+        BZ_FOW_TERRAIN_GLSL
         BZ_ENHANCED_FOG_GLSL
         BZ_SHADOW_GLSL
         "#ifndef BZ_CLASSIC_ONLY\n"
@@ -659,7 +660,8 @@ const shader_desc_t sd_model = {
         "#ifdef USE_FOGOFWAR\n"
         "  float fog = get_fogofwar();\n"
         "  if (fog <= 0.0 && (u_fogMask == 1 || u_fogMask == 3)) discard;\n"
-        "  col.rgb = apply_fow_object(col.rgb, fog, v_texcoord2.z);\n"
+        "  if (v_texcoord2.z < 0.0) col.rgb = apply_fow_terrain(col.rgb, fog, -1.0 - v_texcoord2.z);\n"
+        "  else col.rgb = apply_fow_object(col.rgb, fog, v_texcoord2.z);\n"
         "#endif\n"
         BZ_SCENE_FOG_GLSL
         "#ifdef BZ_USE_MSAA\n"

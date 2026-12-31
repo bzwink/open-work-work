@@ -151,6 +151,24 @@ bool R_W3SpecialCellCovered(war3map_t const *map, uint32_t x, uint32_t y) {
            w3_special_cutouts[x + (size_t)y * w3_cutout_width] != 0;
 }
 
+/* A cave brings its own floor. The ground beneath lay in the same plane and flickered through it. */
+bool R_W3CellDrawsGround(war3map_t const *map, uint32_t x, uint32_t y) {
+    return R_TileHasGround(map, (int)x, (int)y) && !R_W3SpecialCellCovered(map, x, y);
+}
+
+/* True for a cave fitted into the cliffs, which is lit as the terrain it continues, not as a unit. */
+bool R_W3IsFittedModel(mdxModel_t const *model) {
+    FOR_EACH_LIST(w3SpecialMesh_t const, mesh, w3_special_meshes) if (mesh->model && mesh->model == model) return true;
+    return false;
+}
+
+/* The model program's u_boundary. Fog tints ground blue and dims a model to a quarter, so a cave entrance out of sight
+ * stood in the cliffs as a dark square: below zero it takes the ground's fog. */
+float R_W3FogWeight(renderEntity_t const *entity, mdxModel_t const *model) {
+    float const edge = R_W3BoundaryObject(entity);
+    return R_W3IsFittedModel(model) ? -1.0f - edge : edge;
+}
+
 void R_W3ClearSpecialCutouts(void) {
     R_W3InvalidateSpecialModels();
     while (w3_special_meshes) {
@@ -500,13 +518,20 @@ TEST(wc3_terrain, special_doodad_path_follows_map_custom_inheritance) {
 }
 
 static handle_t R_W3TestCutoutAlloc(long size) { return malloc(size); }
+/* For the cliff bake's test, which has no doodad file: the map is covered by one model. */
+bool R_W3TestCoverCells(war3map_t const *map, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    if (!R_W3BeginSpecialCutouts(map)) return false;
+    R_W3MarkSpecialCutout(x, y, width, height);
+    return true;
+}
 
 TEST(wc3_terrain, special_cliff_cutout_replaces_full_footprint) {
     /* Filtered runs cannot rely on earlier model tests installing imports. */
     refImport_t saved_imports = ri;
     ri.MemAlloc = R_W3TestCutoutAlloc;
     ri.MemFree = free;
-    war3map_t map = { .width = 12, .height = 12 };
+    static war3mapVertex_t flat[12 * 12];
+    war3map_t map = { .width = 12, .height = 12, .vertices = flat };
     war3map_t const *saved_world = tr.world;
     tr.world = &map;
     T_ASSERT(R_W3BeginSpecialCutouts(&map));
@@ -523,6 +548,11 @@ TEST(wc3_terrain, special_cliff_cutout_replaces_full_footprint) {
     T_ASSERT(R_W3SpecialCellCovered(&map, 3, 6));
     T_ASSERT(R_W3SpecialCellCovered(&map, 5, 6));
     T_ASSERT(!R_W3SpecialCellCovered(&map, 1, 3));
+    /* The model's floor stands in for the ground, the front row included. */
+    T_ASSERT(!R_W3CellDrawsGround(&map, 2, 3));
+    T_ASSERT(!R_W3CellDrawsGround(&map, 4, 5));
+    T_ASSERT(R_W3CellDrawsGround(&map, 1, 3));
+    T_ASSERT(R_W3CellDrawsGround(&map, 2, 2));
     /* Edge clipping and tiny footprints retain the old safe behaviour. */
     R_W3MarkSpecialCutout(10, 10, UINT32_MAX, UINT32_MAX);
     T_ASSERT(R_W3SpecialCellCovered(&map, 10, 10));
@@ -572,6 +602,10 @@ TEST(wc3_terrain, orcx01_cave_vertices_follow_raw_height_and_keep_stacked_walls)
     tr.world = &map; w3_special_meshes = &placement;
     mdxModel_t const *fitted = R_W3SpecialModel(&entity, &transform);
     T_NE(fitted, &mdx);
+    T_ASSERT(R_W3IsFittedModel(fitted));
+    T_ASSERT(!R_W3IsFittedModel(&mdx));
+    T_FEQ(R_W3FogWeight(&entity, fitted), -1.0f, 0.0f);
+    T_FEQ(R_W3FogWeight(&entity, &mdx), 0.0f, 0.0f);
     T_FEQ(fitted->geosets->vertices[0].z + entity.origin.z, 528, .001f);
     T_FEQ(fitted->geosets->vertices[1].z + entity.origin.z, 272, .001f);
     T_FEQ(fitted->geosets->vertices[2].z + entity.origin.z, 207, .001f);

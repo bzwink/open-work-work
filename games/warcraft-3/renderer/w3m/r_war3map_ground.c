@@ -236,8 +236,7 @@ static void R_MakeTile(war3map_t const *map, uint32_t x, uint32_t y, uint32_t gr
     struct War3MapVertex tile[4];
     GetTileVertices(x, y, map, tile);
     int _tile = GetTile(tile, ground);
-    /* Special doodads replace cliff meshes; the authored ground remains beneath the cave. */
-    if (!_tile || !R_TileHasGround(map, x, y))
+    if (!_tile || !R_W3CellDrawsGround(map, x, y))
         return;
     
     vec3_t const p[] = {
