@@ -18,5 +18,6 @@ float G_JassSoundGainForVolume(int32_t volume);
 
 /* DistanceCutoff of a keyed sound catalog row, or 0 when the row is absent or sets none. */
 float G_SoundLabelDistanceCutoff(cstring_t alias);
+float G_SoundIndexSingleCutoff(int index);
 
 #endif

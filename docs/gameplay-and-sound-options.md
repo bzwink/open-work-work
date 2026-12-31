@@ -184,6 +184,10 @@ volume as `s.sound_damp` (protocol 36), and every one-shot's bus as a policy fla
   FountainLoop; labels in `AmbienceSounds.slk`, the fires' `HumanFireMedium` in `AbilitySounds.slk`) becomes the
   doodad's own `s.sound` with `EF_SOUND_AMBIENT` in `SP_SpawnDoodad` (`g_spawn.c`). Doodads are already entities, so
   the loop costs no entity and follows the doodad's visibility (static scenery: sent once explored).
+  A row with `NODUPLICATES` and a `DistanceCutoff` (`AmbienceSounds.slk`'s doodad loops, mostly 900) plays once for
+  each viewer, from the nearest doodad within the cutoff, on the carrier its stacked regions use
+  (`audio/stacked_sound.c`). A building's construction loop (`BuildingSoundLabel`, 2500) follows the same rule on the
+  effects bus.
   `DestructableData.slk` has no loop column, only `deathSnd`.
 - **Movement loops.** `UnitUI`'s `MovementSoundLabel` (`umsl`; `HumanKnightMovement`, `CatapultMovement`,
   `HumanSteamTankMovement`, ... in `AmbienceSounds.slk`, channel 9) is resolved at spawn into

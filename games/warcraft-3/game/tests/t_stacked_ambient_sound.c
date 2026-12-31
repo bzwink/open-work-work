@@ -12,6 +12,7 @@
  */
 #include "test.h"
 #include "t_utils.h"
+#include "../core/map_media.h"
 #include "../audio/stacked_sound.h"
 #include "../g_minimap_markers.h"
 
@@ -324,6 +325,73 @@ TEST(wc3_stacked_ambient_sound, weather_ambient_sound_stacks_fades_and_survives_
     T_ASSERT(ss_viewer_state(0, SS_RAIN, &state, &matches));
     T_EQ(matches, 1u);
     remove(filename);
+    ss_done(&fix);
+}
+
+static edict_t *ss_waterfall(float x, float y) {
+    edict_t *ent = alloc_test_unit(MAKEFOURCC('Z', 'Z', 'w', 'f'), x, y);
+    ent->svflags = SVF_STATIC_SCENERY;
+    ent->s.flags |= EF_SOUND_AMBIENT;
+    ent->s.sound = (uint16_t)G_ScenerySoundIndex("AmbientSoundRain"); /* the fixture's row with NODUPLICATES and 1000 */
+    return ent;
+}
+
+/* Every waterfall of a river played its own loop up to 3000 away, and ten of them drowned a movie's voices. */
+TEST(wc3_stacked_ambient_sound, doodads_of_one_loop_play_it_once_from_the_nearest) {
+    stackedFix_t fix;
+    entityState_t state = { 0 };
+    uint32_t matches = 0;
+    ss_setup(&fix, "function main takes nothing returns nothing\nendfunction\n");
+    T_ASSERT(fix.ok);
+    edict_t *const falls[] = { ss_waterfall(300, 0), ss_waterfall(700, 0), ss_waterfall(1900, 0) };
+    ss_set_camera(0, 0, 0);
+    ss_step(20);
+    FOR_LOOP(i, 3) {
+        entityState_t own = falls[i]->s;
+        globals.CustomizeEntity(0, falls[i], &own);
+        T_EQ(own.sound, 0);
+        T_EQ(falls[i]->s.sound, SS_RAIN);
+    }
+    T_ASSERT(ss_viewer_state(0, SS_RAIN, &state, &matches));
+    T_EQ(matches, 1);
+    T_FEQ(state.origin2.x, 300.0f, 0.1f);
+    T_FEQ((255 - state.sound_damp) / 255.0f, 105.0f / 127.0f, 0.01f);
+    /* 1400 from the second and 1200 from the last: past the row's 1000, it fades out. */
+    ss_set_camera(0, 1300, 1050);
+    ss_step(20);
+    T_ASSERT(!ss_viewer_state(0, SS_RAIN, NULL, &matches));
+    ss_done(&fix);
+}
+
+/* Five Ancient Protectors going up at once played five construction loops. */
+TEST(wc3_stacked_ambient_sound, buildings_of_one_construction_loop_play_it_once_as_an_effect) {
+    stackedFix_t fix;
+    entityState_t state = { 0 };
+    uint32_t matches = 0;
+    edict_t *sites[3];
+    ss_setup(&fix, "function main takes nothing returns nothing\nendfunction\n");
+    T_ASSERT(fix.ok);
+    FOR_LOOP(i, 3) {
+        sites[i] = alloc_test_unit(MAKEFOURCC('Z', 'Z', 'b', 'd'), 200 + 300 * i, 0);
+        sites[i]->svflags |= SVF_MONSTER;
+        sites[i]->s.flags |= EF_BUILDING;
+        T_ASSERT(G_UnitIsStructure(sites[i]));
+        sites[i]->s.sound = (uint16_t)G_ScenerySoundIndex("AmbientSoundRain");
+    }
+    ss_set_camera(0, 0, 0);
+    ss_step(20);
+    FOR_LOOP(i, 3) {
+        entityState_t own = sites[i]->s;
+        globals.CustomizeEntity(0, sites[i], &own);
+        T_EQ(own.sound, 0);
+    }
+    T_ASSERT(ss_viewer_state(0, SS_RAIN, &state, &matches));
+    T_EQ(matches, 1);
+    T_FEQ(state.origin2.x, 200.0f, 0.1f);
+    T_ASSERT(!(state.flags & EF_SOUND_AMBIENT));
+    FOR_LOOP(i, 3) sites[i]->s.sound = 0;
+    ss_step(20);
+    T_ASSERT(!ss_viewer_state(0, SS_RAIN, NULL, &matches));
     ss_done(&fix);
 }
 
