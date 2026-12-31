@@ -172,8 +172,9 @@ shadow splats (`sd_shadow_splat`, `wc3_shadow_splat`) read it; UI and unshaded l
   `screenshot` on `Maps/(2)PlunderIsle.w3m`.
 - **Particles** (`enh_particle_light`, `BZ_ENHANCED_PARTICLE_GLSL`). Batches drawn blended, opaque or alpha-keyed
   (smoke, dust, blood, debris) are lit: ambient plus a share of the sun that grows with the sun behind the puff and
-  shrinks in its opaque core, never brighter than the texture. Additive and modulated batches (fire, magic) glow as
-  authored. There is no shadow lookup at a particle yet.
+  shrinks in its opaque core, never brighter than the texture. Additive and modulated batches (fire, magic) and
+  emitters marked Unshaded (the rain of the Reign of Chaos menu) keep their authored colour.
+  There is no shadow lookup at a particle yet.
 - **Not yet.** Per-unit materials from the authored armor sound type (UnitUI and DestructableData `armor`: Flesh,
   Metal, Wood, Stone, Ethereal) would need the type per entity in the renderer, a network-contract question for the
   owner. Wet blood has no cue in the texel that does not also catch team colour.

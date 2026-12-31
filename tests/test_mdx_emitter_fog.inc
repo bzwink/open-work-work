@@ -11,3 +11,15 @@ TEST(renderer_model, mdx_particles_take_the_fog_by_their_blend_and_flag) {
         T_EQ(emitted[0].fogged, !unfogged && (filter == MDX_PRE2_FILTER_BLEND || filter == MDX_PRE2_FILTER_ALPHAKEY));
     }
 }
+
+/* The rain of the Reign of Chaos menu is an Unshaded emitter, which Enhanced lighting leaves as authored. */
+TEST(renderer_model, mdx_particles_keep_their_emitters_unshaded_flag) {
+    mdxParticleEmitter_t emitter = { .node.node_id = 0, .LifeSpan = 1, .EmissionRate = 100, .Speed = 1,
+        .Alpha = {255, 255, 255}, .ParticleScaling = {1, 1, 1}, .Rows = 1, .Columns = 1 };
+    FOR_LOOP(unshaded, 2) {
+        emitter.node.flags = unshaded ? MDLXNODE_Unshaded_EmitterUsesMdl : 0;
+        test_xy_quad(&emitter, (vec3_t){ 1, 0, 0 }, (vec3_t){ 0, 0, 1 });
+        T_EQ(emit_count, 1);
+        T_EQ(emitted[0].unshaded, unshaded);
+    }
+}

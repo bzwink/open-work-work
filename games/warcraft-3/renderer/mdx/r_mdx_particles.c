@@ -202,6 +202,7 @@ static void mdx_spawn_particle(void *raw) {
     p->texture = MDLX_GetTexture(ctx->model, ctx->team_id, ctx->emitter->TextureID, ctx->emitter->ReplaceableId, NULL, 0);
     p->blend_mode = MDLX_ParticleBlendMode(ctx->emitter->FilterMode);
     p->fogged = !(flags & MDLXNODE_Unfogged) && MDLX_BlendTakesFog(p->blend_mode);
+    p->unshaded = flags & MDLXNODE_Unshaded_EmitterUsesMdl;
     p->priority = ctx->emitter->PriorityPlane;
     p->emitter_id = ctx->order.owner;
     p->placed = ctx->order.owner != 0;
