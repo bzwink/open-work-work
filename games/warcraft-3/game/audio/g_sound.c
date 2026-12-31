@@ -152,7 +152,9 @@ void G_JassSoundPlayback(handle_t handle, jassSoundPlayback_t *playback) {
             return;
         }
     }
-    if (state->has_position) {
+    /* common.j: a position is "only valid if the sound was created with 3d enabled". NightElf06Interlude gives Furion's
+     * first line one 7700 units from where he says it, and the line was out of earshot. */
+    if (state->has_position && state->is3D) {
         playback->origin = state->position;
         playback->positioned = true;
     }

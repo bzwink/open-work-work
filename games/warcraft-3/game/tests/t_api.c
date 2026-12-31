@@ -5555,7 +5555,7 @@ TEST(wc3_api, moon_well_water_effect_stays_visible_after_finite_stand) {
 
 TEST(wc3_api, jass_sound_runtime_tracks_one_shot_volume_and_attachment_safely) {
     /* Runtime sound handles point to gsound_t; integer storage corrupted the stack in release builds. */
-    gsound_t handle_storage = { 0 };
+    gsound_t handle_storage = { .is3D = true };
     handle_t handle = &handle_storage;
     jassSoundPlayback_t playback;
     edict_t *unit;
