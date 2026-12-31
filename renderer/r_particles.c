@@ -486,7 +486,7 @@ uint32_t R_ParticleGlows(particleGlow_t *out, uint32_t max) {
         while (slots[slot] && owner[slots[slot] - 1] != p->emitter_id) slot = (slot + 1u) & (PARTICLE_GROUP_SLOTS - 1u);
         if (!slots[slot]) {
             if (count == max) continue;
-            out[count] = (particleGlow_t){ 0 };
+            out[count] = (particleGlow_t){ .emitter_id = p->emitter_id, .pivot = p->pivot }; /* the newest particle's */
             owner[count] = p->emitter_id;
             slots[slot] = (uint16_t)++count;
         }
@@ -511,6 +511,31 @@ uint32_t R_ParticleGlows(particleGlow_t *out, uint32_t max) {
         glow->flux = peak;
     }
     return count;
+}
+
+static int R_CompareGlows(void const *a, void const *b) {
+    uint32_t const lhs = ((particleGlow_t const *)a)->emitter_id, rhs = ((particleGlow_t const *)b)->emitter_id;
+    return lhs < rhs ? -1 : lhs > rhs;
+}
+
+/* Make the emitters within `range` of one another one light; returns how many are left. The same emitters must join in
+ * every frame, or their light jumps about: so they are taken by id, as the particle list puts them in a new order each
+ * frame, and compared by their pivots, which stand still while the particles move. */
+uint32_t R_MergeGlows(particleGlow_t *glows, uint32_t count, float range) {
+    uint32_t kept = 0;
+    qsort(glows, count, sizeof(*glows), R_CompareGlows);
+    FOR_LOOP(i, count) {
+        particleGlow_t const glow = glows[i];
+        uint32_t k = 0;
+        if (glow.flux <= 0.0f) continue;
+        while (k < kept && Vector3_distance(&glows[k].pivot, &glow.pivot) > range) k++;
+        if (k == kept) { glows[kept++] = glow; continue; }
+        float const sum = glows[k].flux + glow.flux, part = glow.flux / sum;
+        glows[k].pos = Vector3_lerp(&glows[k].pos, &glow.pos, part);
+        glows[k].color = Vector3_lerp(&glows[k].color, &glow.color, part);
+        glows[k].flux = sum;
+    }
+    return kept;
 }
 
 /* One VBO replacement owns the whole pass; material runs draw ranges without replacing in-flight data. */

@@ -71,3 +71,25 @@ TEST(renderer_model, a_light_set_holds_the_lights_a_lone_model_takes) {
     MDLX_SceneLightsBegin();
     tr = saved;
 }
+
+/* Spray and wakes are additive like fire, but water gives no light. */
+TEST(renderer_model, water_is_told_from_fire_by_the_names_of_the_stock_files) {
+    static struct { char const *model, *texture; bool water; } const cases[] = {
+        { "Waterfall", "ReplaceableTextures\\Water\\Water00.blp", true },
+        { "City_Fountain", "Textures\\CityStructures.blp", true },
+        { "Shoreline0", "Textures\\ShorelineParticleXY.blp", true },
+        { "HumanDestroyerShip", "Textures\\WaterWake3.blp", true },
+        { "HumanDestroyerShip", "Textures\\Dust5A.blp", false },
+        { "TownBurningFireEmitter", "Textures\\Clouds8x8.blp", false },
+        { "WaterElementalMissile", "Textures\\WaterBlobs1.blp", false }, /* a spell */
+    };
+    FOR_LOOP(i, sizeof(cases) / sizeof(*cases)) {
+        mdxTexture_t texture = { 0 };
+        mdxParticleEmitter_t emitter = { .TextureID = 0 };
+        mdxModel_t model = { .emitters = &emitter, .textures = &texture, .num_textures = 1 };
+        snprintf(texture.path, sizeof(texture.path), "%s", cases[i].texture);
+        snprintf(model.info.name, sizeof(model.info.name), "%s", cases[i].model);
+        MDLX_PrepareInstancing(&model);
+        T_EQ(emitter.water, cases[i].water);
+    }
+}

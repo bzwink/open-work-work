@@ -380,6 +380,7 @@ typedef struct mdxParticleEmitter_s {
     uint32_t Squirt;
     int32_t PriorityPlane; // signed draw order, lower behind: the Wisp's black backdrop is -100 (#940)
     uint32_t ReplaceableId;
+    bool water; /* spray, foam or a ship's wake: bright, but no light. Set by MDLX_PrepareInstancing */
 
     struct {
         mdxKeyTrack_t *Visibility;

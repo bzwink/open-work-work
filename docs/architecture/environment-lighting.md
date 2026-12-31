@@ -147,6 +147,8 @@ and no light node, so they lit nothing. `R_ParticleGlows` (`renderer/r_particles
 particles of each emitter from size, opacity, colour and the mean colour of their texture. `R_W3CollectGlowLights` merges
 emitters within 128 units into one omni light. A model that has a light of its own is left out.
 
+- Emitters join by id and by where they stand (`R_MergeGlows`), so the same ones share a light in every frame.
+- Water gives no light, though its spray is additive too: `MDLX_IsWaterEmitter` tells it by the names of the stock files.
 - The light follows the particles, so a missile's light flies with it and a blast fades out with its last sparks.
 - `rModelLight_t.cut` ends such a light near 540 units. Each one costs the pixels and the models it reaches.
 - `enh_lighting` adds local lights again over the knee (`ENH_LOCAL`), or daylight would hide them. This brightens the

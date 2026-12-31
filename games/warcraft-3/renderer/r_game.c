@@ -1731,10 +1731,10 @@ static void R_W3CollectModelOmniLights(renderEntity_t const *entity, mdxModel_t 
     MDLX_PopEntityAnimationTime(&scope);
 }
 
-#define WC3_GLOW_LIGHTS 128 // glowing emitters of one view
+#define WC3_GLOW_LIGHTS 256 // glowing emitters of one view
 #define WC3_GLOW_MERGE 128.0f // world units; the emitters of one fire are one light
 #define WC3_GLOW_GAIN 0.15f // intensity per root of flux: a missile's 1000 gives 4, a burning building's 30000 the cap
-#define WC3_GLOW_MIN 1.0f // intensity; fainter sparkles light nothing worth a light slot
+#define WC3_GLOW_MIN 1.0f // intensity; fainter sparkles light nothing worth a light slot, and up to twice this one fades in
 #define WC3_GLOW_MAX 14.0f // intensity; a fire lights its own surroundings and leaves the night around them
 #define WC3_GLOW_CUT 0.08f // share; ends the strongest near 540 units: each light costs the pixels and models it reaches
 #define WC3_GLOW_TINT 1.35f // exponent; the mean of a flame's texture is paler than the flame looks
@@ -1745,18 +1745,9 @@ static void R_W3CollectModelOmniLights(renderEntity_t const *entity, mdxModel_t 
  * additive particles show. Stock models that have both set the scale, missiles under torches under big fires. */
 static void R_W3CollectGlowLights(void) {
     static particleGlow_t glows[WC3_GLOW_LIGHTS];
-    uint32_t const count = R_ParticleGlows(glows, WC3_GLOW_LIGHTS);
+    uint32_t const count = R_MergeGlows(glows, R_ParticleGlows(glows, WC3_GLOW_LIGHTS), WC3_GLOW_MERGE);
     FOR_LOOP(i, count) {
         particleGlow_t *glow = &glows[i];
-        if (glow->flux <= 0.0f) continue;
-        for (uint32_t k = i + 1; k < count; k++) {
-            float const sum = glow->flux + glows[k].flux, part = glows[k].flux / sum;
-            if (glows[k].flux <= 0.0f || Vector3_distance(&glow->pos, &glows[k].pos) > WC3_GLOW_MERGE) continue;
-            glow->pos = Vector3_lerp(&glow->pos, &glows[k].pos, part);
-            glow->color = Vector3_lerp(&glow->color, &glows[k].color, part);
-            glow->flux = sum;
-            glows[k].flux = 0.0f;
-        }
         FOR_LOOP(c, 3) (&glow->color.x)[c] = powf((&glow->color.x)[c], WC3_GLOW_TINT);
         rModelLight_t light = {
             .pos = { glow->pos.x, glow->pos.y, glow->pos.z + WC3_GLOW_LIFT }, .color = glow->color,
@@ -1765,7 +1756,8 @@ static void R_W3CollectGlowLights(void) {
             .intensity = MIN(WC3_GLOW_GAIN * sqrtf(glow->flux), WC3_GLOW_MAX),
         };
         sphere3_t const sphere = { .center = light.pos, .radius = R_OmniLightReachRadius(&light, MDLX_TERRAIN_LIGHT_SHARE) };
-        if (light.intensity < WC3_GLOW_MIN || !Frustum_ContainsSphere(&tr.viewDef.frustum, &sphere)) continue;
+        light.intensity = MIN(light.intensity, 2.0f * (light.intensity - WC3_GLOW_MIN));
+        if (light.intensity <= 0.0f || !Frustum_ContainsSphere(&tr.viewDef.frustum, &sphere)) continue;
         R_W3Flicker(&light);
         MDLX_SceneLightsAdd(&light, 1);
     }
