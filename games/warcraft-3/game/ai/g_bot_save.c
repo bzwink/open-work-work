@@ -97,7 +97,7 @@ static bool bot_homing(botSave_t *io, botHoming_t *list, uint32_t count) {
         BOT_FIELD(entry->spawn_time);
         BOT_FIELD(entry->idle_order);
         BOT_FIELD(entry->state);
-        if ((uint32_t)entry->state > BOT_HOMING_LED) return false;
+        if ((uint32_t)entry->state > BOT_HOMING_SENT) return false;
         BOT_FIELD(entry->foe_born);
         BOT_FIELD(entry->foe_at);
         BOT_FIELD(entry->own_point);

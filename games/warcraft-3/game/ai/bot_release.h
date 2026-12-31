@@ -13,5 +13,6 @@ bool G_BotHoldsPost(bot_t const *bot, edict_t const *unit);
 bool G_BotPostHeld(bot_t const *bot, botGuardPost_t const *post);
 bool G_BotWorkerBusy(edict_t const *unit); // released, hidden, repairing or on a script's order: no pass gives it work
 void G_BotLeaveCaptains(edict_t const *unit);
+void G_BotSendToDie(edict_t *unit, int32_t victim); // out of its computer's hands for good, at that player or -1 for any
 
 #endif

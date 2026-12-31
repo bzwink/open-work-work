@@ -1767,7 +1767,8 @@ by themselves. A direct-mapped, generation-tagged cache around the existing
 the first post-change capture; a later profile sampled it at 0.98%. The
 `G_BotSuicideUnits`/`G_BotSuicidePlayer` path now prefilters visible enemy
 candidates once per order batch, while each member still picks its nearest
-candidate in edict order. After moving the owner/hostility filter ahead of
+candidate in edict order. (That list is gone: `SuicideUnit` now
+[releases its units one by one](player-ai-campaign-natives.md#suicideunit-and-suicideunitex), so there is no batch to share it.) After moving the owner/hostility filter ahead of
 visibility checks, the candidate collector sampled at 0.85% inclusive,
 `S_UnitIsDetectedByPlayer` at 0.63%, and `G_AbilityData` at 0.98%. Focused
 assault targeting tests passed (19 assertions); map ability override tests

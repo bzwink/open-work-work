@@ -68,7 +68,8 @@ typedef struct {
  * with AImove and on its way, or home (or ordered elsewhere after the AImove), which is never gathered again; or
  * answering a hit taken on its walk home until that attacker is gone (G_BotHomeHit). One of the defence captain's
  * (ai/g_bot_home_army.c) is out until its first order, then on a walk for the captain or home: BOT_HOMING_LED together with
- * others, BOT_HOMING_GATHERED sent alone, the end of whose walk is told twice. */
+ * others, BOT_HOMING_GATHERED sent alone, the end of whose walk is told twice. BOT_HOMING_SENT is only for a released
+ * unit: SuicideUnit sent it to die, and the engine finds it its next enemy (G_BotSentGoOn). */
 typedef enum {
     BOT_HOMING_OUT,
     BOT_HOMING_GATHERED,
@@ -76,6 +77,7 @@ typedef enum {
     BOT_HOMING_FIGHT,
     BOT_HOMING_STEP,
     BOT_HOMING_LED,
+    BOT_HOMING_SENT,
 } botHomingState_t;
 
 /* A computer's unit that came into play while its AI ran (G_BotSendHome), until RemoveGuardPosition, its death or
@@ -83,7 +85,10 @@ typedef enum {
 typedef struct {
     struct edict_s *unit;
     uint32_t spawn_time; /* the unit's, so a reused edict is never taken for it */
-    uint32_t idle_order; /* the Hero's own cast to resume from, cleared by a different order */
+    union {
+        uint32_t idle_order; /* the Hero's own cast to resume from, cleared by a different order */
+        int32_t victim; /* BOT_HOMING_SENT: the player it was sent at, -1 for any enemy */
+    };
     botHomingState_t state;
     struct edict_s *foe; /* BOT_HOMING_FIGHT: the attacker answered, NULL otherwise; held with foe_born as `unit` is */
     uint32_t foe_born; /* the attacker's spawn_time, so a freed and reused edict is never taken for it */

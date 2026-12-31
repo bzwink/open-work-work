@@ -156,6 +156,19 @@ static int32_t captain_recruit(bot_t *bot, captainWant_t const *want) {
     return got;
 }
 
+/* Who goes next when a script sends one unit of the type: one of the attack captain's, else one AddAssault could take. */
+edict_t *G_BotAssaultPick(bot_t *bot, uint32_t class_id) {
+    FOR_EACH_ARRAY(edict_t *, member, bot->captains[BOT_CAPTAIN_ATTACK].units)
+        if (G_BotUnitAlive(*member) && (*member)->class_id == class_id) return *member;
+    captainWant_t const want = { class_id, 1, .hurt = true };
+    edict_t *unit;
+    for (uint32_t below = UINT32_MAX; (unit = captain_next(bot, &want, below)); below = unit->serial) {
+        if (!captain_unit_laden(unit)) return unit;
+        G_BotBringLumber(unit);
+    }
+    return NULL;
+}
+
 /* The wounded come last, and with SetIgnoreInjured they only count: 1.29.2 leaves them at home and the script does not wait
  * for others in their place (0xabb029). Ours took those along again that RemoveInjuries had just sent home. Without it that
  * pass looks at everybody again, and a Ghoul with lumber is told a second time (ai-captain-wood.j, scene 1). */

@@ -85,6 +85,9 @@ edict_t *G_BotCaptainFoe(botCaptain_t const *captain);
 void G_BotCaptainSetFoe(botCaptain_t *captain, edict_t *foe);
 bool G_BotCaptainCanHit(botCaptain_t const *captain, edict_t *foe);
 
+/* ai/g_bot_assault.c */
+edict_t *G_BotAssaultPick(bot_t *bot, uint32_t class_id);
+
 /* ai/g_bot_captain_odds.c: whether it is strong enough for that fight and to go on */
 void G_BotCaptainWeigh(botCaptain_t *captain);
 uint32_t G_BotCaptainFighters(botCaptain_t const *captain);
