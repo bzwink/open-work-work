@@ -667,6 +667,26 @@ static void G_GameCacheStoreRanks(gameCacheUnit_t *saved, edict_t const *unit) {
     }
 }
 
+/* The current value keeps its fraction of the maximum, as it does when the item leaves the bag. */
+static void G_GameCacheStripMaximum(edictStat_t *pool, float bonus) {
+    float const max = pool->max_value - bonus;
+    if (bonus == 0.0f || max <= 0.0f) return;
+    pool->value *= max / pool->max_value;
+    pool->max_value = max;
+}
+
+/* The items' share stays out of the snapshot: RestoreUnit puts them back in the bag, where they add it again. Fix: it
+ * was stored too, so Tyrande's +4 agility from her items grew by 4 with every campaign map. */
+static void G_GameCacheStripItemBonuses(gameCacheUnit_t *saved, unitState_t const *state) {
+    doodadHero_t *hero = &saved->hero;
+    hero->str = (uint32_t)MAX(0, (int32_t)hero->str - hero->bonus_str);
+    hero->agi = (uint32_t)MAX(0, (int32_t)hero->agi - hero->bonus_agi);
+    hero->intel = (uint32_t)MAX(0, (int32_t)hero->intel - hero->bonus_intel);
+    hero->bonus_str = hero->bonus_agi = hero->bonus_intel = 0;
+    G_GameCacheStripMaximum(&saved->health, state->temporary_health_bonus);
+    G_GameCacheStripMaximum(&saved->mana, state->temporary_mana_bonus);
+}
+
 bool G_GameCacheStoreUnit(gameCache_t *cache, cstring_t mission, cstring_t key, edict_t const *unit) {
     gameCacheEntry_t *entry;
     gameCacheUnit_t *saved;
@@ -681,6 +701,7 @@ bool G_GameCacheStoreUnit(gameCache_t *cache, cstring_t mission, cstring_t key, 
     G_GameCacheStoreRanks(saved, unit);
     saved->health = unit->health;
     saved->mana = unit->mana;
+    G_GameCacheStripItemBonuses(saved, unit->unit_state);
     saved->unit_color = unit->unit_color;
     saved->inv_size = unit->inventory ? unit->inventory->size : 0;
     FOR_LOOP(i, MAX_INVENTORY) {
@@ -735,6 +756,9 @@ edict_t *G_GameCacheRestoreUnit(gameCache_t const *cache, cstring_t mission, cst
         G_HeroApplyLevel(unit, saved->hero.level);
     }
     unit->unit_state->hero = saved->hero;
+    /* A campaign map suspends its Hero's XP at its level cap and the next one never resumes it: carried over,
+     * NightElf01's cap at level 2 kept Tyrande there in NightElf04 and 05, which cap her at 5 and 6. */
+    unit->unit_state->hero.suspend_xp = false;
     memset(unit->unit_state->ranks, 0, sizeof(unit->unit_state->ranks));
     memcpy(unit->unit_state->ranks, saved->abilities, sizeof(saved->abilities));
     S_AuraProviderOwnershipChanged(unit);
