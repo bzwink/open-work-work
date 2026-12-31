@@ -11,13 +11,16 @@ static shader_desc_t const sd_post_contact = R_POST_DESC("post_contact",
     "const float CONTACT_BIAS = 3.0;\n" /* world units; ground unevenness that casts nothing */
     "const float CONTACT_STRENGTH = 2.0;\n"
     "const float CONTACT_LEAST = 0.45;\n" /* light left in the deepest corner */
-    "vec4 contact_at(vec2 uv) {\n"
+    /* The shade is half the view's size, so its pixels sit on the edge between two depth texels: rounding took either
+     * row, and bands of flat ground got a slope and a shade. Read a texel at its middle. */
+    "vec4 contact_at(vec2 at) {\n"
+    "  vec2 uv = (floor(at / u_texel) + 0.5) * u_texel;\n"
     "  vec4 p = u_inverse * vec4(vec3(uv, texture(u_texture, uv).r) * 2.0 - 1.0, 1.0);\n"
     "  return vec4(p.xyz / p.w, 1.0 / p.w);\n"
     "}\n"
     "vec3 contact_near(vec3 a, vec3 b) { return dot(a, a) < dot(b, b) ? a : b; }\n"
     "vec4 frag() {\n"
-    "  vec2 uv = v_texcoord;\n"
+    "  vec2 uv = (floor(v_texcoord / u_texel) + 0.5) * u_texel;\n"
     "  if (texture(u_texture, uv).r >= 1.0) return vec4(1.0, 0.0, 0.0, 1.0);\n"
     "  vec4 c = contact_at(uv);\n"
     "  vec3 dx = contact_near(contact_at(uv + vec2(u_texel.x, 0.0)).xyz - c.xyz, c.xyz - contact_at(uv - vec2(u_texel.x, 0.0)).xyz);\n"
