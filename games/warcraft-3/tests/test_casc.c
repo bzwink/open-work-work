@@ -101,7 +101,7 @@ static cascBuf_t casc_table(cascBuf_t const *paths, cascBuf_t const *files, casc
 
 static void casc_write_index(cstring_t name, uint32_t size) {
     cascBuf_t b = { 0 };
-    uint8_t const pad[24] = { 0 };
+    uint8_t const pad[28] = { 0 };
     casc_little(&b, 16), casc_put(&b, pad, 4 + 16 + 8); /* the head and its filling up to 32 bytes */
     casc_little(&b, size), casc_little(&b, 0);
     casc_put(&b, casc_index.data, size), casc_put(&b, pad, sizeof(pad));
