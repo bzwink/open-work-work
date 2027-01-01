@@ -363,6 +363,36 @@ TEST(wc3_stacked_ambient_sound, doodads_of_one_loop_play_it_once_from_the_neares
     ss_done(&fix);
 }
 
+/* Custom maps can use the same loop for scenery and construction. Each camera hears the nearer source on its own bus. */
+TEST(wc3_stacked_ambient_sound, the_nearest_source_selects_the_volume_slider_for_each_viewer) {
+    stackedFix_t fix;
+    entityState_t state;
+    uint32_t matches;
+    ss_setup(&fix, "function main takes nothing returns nothing\nendfunction\n");
+    T_ASSERT(fix.ok);
+    ss_waterfall(100, 0);
+    edict_t *site = alloc_test_unit(MAKEFOURCC('Z', 'Z', 'b', 'd'), 800, 0);
+    site->svflags |= SVF_MONSTER;
+    site->s.flags |= EF_BUILDING;
+    site->s.sound = SS_RAIN;
+    ss_set_camera(0, 0, 0);
+    ss_set_camera(1, 900, 0);
+    ss_step(20);
+    T_ASSERT(ss_viewer_state(0, SS_RAIN, &state, &matches));
+    T_EQ(matches, 1u);
+    T_FEQ(state.origin2.x, 100, 0.1f);
+    T_ASSERT(state.flags & EF_SOUND_AMBIENT);
+    T_ASSERT(ss_viewer_state(1, SS_RAIN, &state, &matches));
+    T_EQ(matches, 1u);
+    T_FEQ(state.origin2.x, 800, 0.1f);
+    T_ASSERT(!(state.flags & EF_SOUND_AMBIENT));
+    site->s.sound = 0;
+    ss_step(1);
+    T_ASSERT(ss_viewer_state(1, SS_RAIN, &state, &matches));
+    T_ASSERT(state.flags & EF_SOUND_AMBIENT);
+    ss_done(&fix);
+}
+
 /* Five Ancient Protectors going up at once played five construction loops. */
 TEST(wc3_stacked_ambient_sound, buildings_of_one_construction_loop_play_it_once_as_an_effect) {
     stackedFix_t fix;

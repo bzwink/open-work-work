@@ -187,7 +187,9 @@ volume as `s.sound_damp` (protocol 36), and every one-shot's bus as a policy fla
   A row with `NODUPLICATES` and a `DistanceCutoff` (`AmbienceSounds.slk`'s doodad loops, mostly 900) plays once for
   each viewer, from the nearest doodad within the cutoff, on the carrier its stacked regions use
   (`audio/stacked_sound.c`). A building's construction loop (`BuildingSoundLabel`, 2500) follows the same rule on the
-  effects bus.
+  effects bus. When scenery and a building share a loop, each viewer uses the slider for their nearest audible source.
+  The last building used to select the effects slider for everyone, even for a listener beside a waterfall.
+  See `wc3_stacked_ambient_sound.the_nearest_source_selects_the_volume_slider_for_each_viewer`.
   `DestructableData.slk` has no loop column, only `deathSnd`.
 - **Movement loops.** `UnitUI`'s `MovementSoundLabel` (`umsl`; `HumanKnightMovement`, `CatapultMovement`,
   `HumanSteamTankMovement`, ... in `AmbienceSounds.slk`, channel 9) is resolved at spawn into

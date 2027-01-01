@@ -57,7 +57,6 @@ typedef struct {
 typedef struct {
     bool inuse;
     bool touched;
-    bool effects; /* a construction loop: the effects bus, not the ambient one */
     int32_t sound_index;
     edict_t *ent;
     uint32_t ent_spawn_time;
@@ -65,6 +64,7 @@ typedef struct {
     float volume[STACKED_MAX_MACHINES];
     vec2_t origin[STACKED_MAX_MACHINES];
     uint8_t positioned[STACKED_MAX_MACHINES];
+    bool effects[STACKED_MAX_MACHINES]; /* each viewer's nearest source determines the volume slider */
 } stackedCarrier_t;
 
 typedef struct {
@@ -78,6 +78,7 @@ typedef struct {
     float volume;
     vec2_t origin;
     bool positioned;
+    bool effects;
 } viewerTarget_t;
 
 static slkField_t const weather_sound_schema[] = {
@@ -263,23 +264,24 @@ static stackedCarrier_t *G_FindOrCreateCarrier(int32_t sound_index) {
     return free_slot;
 }
 
-static void G_ConsiderBox(viewerTarget_t *best, vec2_t cam, box2_t const *bounds, bool by_position,
-                          bool positioned, float volume, float cutoff) {
+static void G_ConsiderBox(viewerTarget_t *best, vec2_t cam, stackedRegion_t const *source, bool effects) {
     vec2_t nearest = cam;
     float dist_sq = 0.0f;
-    if (by_position) {
+    if (source->by_position) {
+        box2_t const *bounds = &source->bounds;
         nearest.x = MAX(bounds->min.x, MIN(cam.x, bounds->max.x));
         nearest.y = MAX(bounds->min.y, MIN(cam.y, bounds->max.y));
         float const dx = cam.x - nearest.x, dy = cam.y - nearest.y;
         dist_sq = dx * dx + dy * dy;
-        if (dist_sq > cutoff * cutoff) return;
+        if (dist_sq > source->cutoff * source->cutoff) return;
     }
     if (!best->in_range || dist_sq < best->best_dist_sq) {
         best->in_range = true;
         best->best_dist_sq = dist_sq;
-        best->volume = volume;
+        best->volume = source->volume;
         best->origin = nearest;
-        best->positioned = positioned;
+        best->positioned = source->positioned;
+        best->effects = effects;
     }
 }
 
@@ -292,19 +294,20 @@ static bool G_IsSingleLoop(edict_t const *ent) {
 
 static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, uint32_t player, vec2_t cam) {
     viewerTarget_t best = { 0 };
+    float const range = G_SoundIndexSingleCutoff(c->sound_index);
     FOR_LOOP(i, single_count) {
         edict_t const *ent = singles[i];
         if (ent->s.sound != c->sound_index) continue;
-        float const cutoff = G_SoundIndexSingleCutoff(c->sound_index);
-        if (Vector2_distance(&cam, &ent->s.origin2) > cutoff) continue;
+        if (Vector2_distance(&cam, &ent->s.origin2) > range) continue;
         if (G_IsRecalled(player, ent) || !G_SnapshotCanSeeEntity(player, ent)) continue;
-        box2_t const spot = { ent->s.origin2, ent->s.origin2 };
-        G_ConsiderBox(&best, cam, &spot, true, true, G_SoundIndexVolume(c->sound_index), cutoff);
+        stackedRegion_t const spot = { .bounds = { ent->s.origin2, ent->s.origin2 }, .by_position = true,
+            .positioned = true, .volume = G_SoundIndexVolume(c->sound_index), .cutoff = range };
+        G_ConsiderBox(&best, cam, &spot, !(ent->s.flags & EF_SOUND_AMBIENT));
     }
     FOR_LOOP(i, region_count) {
         stackedRegion_t const *r = &regions[i];
         if (r->sound_index != c->sound_index) continue;
-        G_ConsiderBox(&best, cam, &r->bounds, r->by_position != 0, r->positioned != 0, r->volume, r->cutoff);
+        G_ConsiderBox(&best, cam, r, false);
     }
     FOR_LOOP(i, MAX_WEATHER_EFFECTS) {
         gweather_t const *w = level.weather_effects + i;
@@ -317,7 +320,9 @@ static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, u
         float const volume = row ? G_JassSoundGainForVolume(lroundf(row->Volume)) : 1.0f;
         float const cutoff = row && row->DistanceCutoff > 0.0f ? row->DistanceCutoff : STACKED_WEATHER_CUTOFF;
         bool const positioned = G_SoundRowHasFlag(row, "WANT3D");
-        G_ConsiderBox(&best, cam, &w->bounds, true, positioned, volume, cutoff);
+        stackedRegion_t const weather = { .bounds = w->bounds, .by_position = true, .positioned = positioned,
+            .volume = volume, .cutoff = cutoff };
+        G_ConsiderBox(&best, cam, &weather, false);
     }
     float fade = c->fade[machine];
     if (best.in_range) {
@@ -325,6 +330,7 @@ static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, u
         c->volume[machine] = best.volume;
         c->origin[machine] = best.origin;
         c->positioned[machine] = best.positioned ? 1 : 0;
+        c->effects[machine] = best.effects;
     } else if (fade > 0.0f) {
         fade = MAX(0.0f, fade - (float)FRAMETIME / STACKED_FADE_OUT_MS);
     }
@@ -340,7 +346,6 @@ void G_RunStackedAmbientSounds(void) {
         stackedCarrier_t *c = G_FindOrCreateCarrier(singles[i]->s.sound);
         if (!c) continue;
         c->touched = true;
-        c->effects = !(singles[i]->s.flags & EF_SOUND_AMBIENT);
     }
     FOR_LOOP(i, region_count) {
         if (regions[i].sound_index <= 0 || regions[i].sound_index >= MAX_SOUNDS) continue;
@@ -389,7 +394,7 @@ void G_RunStackedAmbientSounds(void) {
             c->ent_spawn_time = c->ent ? c->ent->spawn_time : 0;
         }
         if (!c->ent) continue;
-        SET_FLAG(c->ent->s.flags, EF_SOUND_AMBIENT, !c->effects);
+        c->ent->s.flags |= EF_SOUND_AMBIENT;
         c->ent->s.sound = any_audible ? (uint16_t)c->sound_index : 0;
     }
 }
@@ -420,7 +425,7 @@ void G_CustomizeStackedAmbient(gameClient_t const *viewer, edict_t const *ent, e
     float const gain = MAX(0.0f, MIN(1.0f, c->volume[machine] * c->fade[machine]));
     state->sound = (uint16_t)c->sound_index;
     state->sound_damp = (uint8_t)(255 - lrintf(gain * 255.0f));
-    SET_FLAG(state->flags, EF_SOUND_AMBIENT, !c->effects);
+    SET_FLAG(state->flags, EF_SOUND_AMBIENT, !c->effects[machine]);
     if (c->positioned[machine]) {
         state->flags &= ~EF_SOUND_EVERYWHERE;
         state->origin2 = c->origin[machine];
