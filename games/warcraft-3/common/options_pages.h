@@ -51,6 +51,7 @@ static optionsLine_t const interface_lines[] = {
     OPT_LINE(OPTC_REFORGED_COLORS, OPTF_BESIDE),
     { OPTL_HEADING, "Selecting and casting:" },
     OPT_LINE(OPTC_SELECT_24, 0),
+    OPT_LINE(OPTC_AUTOCAST_ON, OPTF_BESIDE),
     OPT_LINE(OPTC_BOX_ARMY, 0),
     OPT_LINE(OPTC_QUICK_CAST, 0),
 };

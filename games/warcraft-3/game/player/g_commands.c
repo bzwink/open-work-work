@@ -11,6 +11,7 @@
 #include "units/stock.h"
 #include "g_minimap_markers.h"
 #include "g_tournament.h"
+#include "player/autocast_pref.h"
 #include "player/smart_tree.h"
 #include "player/chat_squelch.h"
 #include "player/click_target.h"
@@ -1467,6 +1468,7 @@ CLIENTCOMMAND(Autocast) {
         uint32_t const code = FS_SLKKey(classname);
         if (G_SetUnitAutocast(ent, code, enabled)) {
             changed = true;
+            G_KeepAutocastChoice(ent, enabled);
             /* The right-click issues the autocast's on or off order ("flamingarrows", "healoff"); it issued none
              * before (issue #480). */
             G_PublishAutocastOrder(ent, code, enabled);

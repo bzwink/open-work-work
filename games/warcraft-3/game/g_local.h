@@ -274,6 +274,7 @@ enum {
     AI_TRANSMUTE_NO_BOUNTY = 1 << 18, /* transient death-policy bit set only during Transmute conversion */
     AI_CORPSE_FAST_DECAY = 1 << 19, /* corpse lifecycle; iocainepowder was on when decay began: each phase 16x shorter */
     AI_CORPSE_SUSPENDED = 1 << 20, /* corpse lifecycle; a script's UnitSuspendDecay holds the decay (corpse_decay.c) */
+    AI_AUTOCAST_LEFT_OFF = 1 << 21, /* its player or a script switched its autocast off: cl_autocast_on leaves it (autocast_pref.c) */
 };
 
 /* Authored damage category indexing combat armor multipliers; values match WC3 table order. */
