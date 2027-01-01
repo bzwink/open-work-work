@@ -256,6 +256,11 @@ Version 282 (browser 142) keeps each inventory's newest-first item acquisition o
 it in a transfer makes it newest. Rearrangement carries an item's place in that order to its new slot. On a primary
 weapon hit, a running AI uses the saved order to decide which potion to try first.
 
+Version 359 (browser 219) remembers the target of an [attack wave](player-ai-campaign-natives.md#suicideunit-and-suicideunitex).
+Only a released unit may have state `BOT_HOMING_SENT`. Its idle order field now holds a player number or −1 for any
+enemy. Loading and saving require a unit and a valid target. Older readers cannot interpret this state even though
+the record size stayed the same. See `wc3_suicide_units.*` and `wc3_save.rejects_prior_save_versions`.
+
 Version 358 (browser 218) saves the stacked ambient sound regions registered with `RegisterStackedSound`
 (`audio/stacked_sound.c`, #3460) and adds `gsound_t.distance_cutoff` so `SetSoundDistanceCutoff` and sound-label
 `DistanceCutoff` values survive saves. Carrier edicts for stacked and weather ambient loops are excluded from the

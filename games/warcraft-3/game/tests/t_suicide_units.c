@@ -91,6 +91,31 @@ TEST(wc3_suicide_units, a_map_script_can_take_a_sent_unit) {
     G_BotShutdown();
 }
 
+TEST(wc3_suicide_units, a_bad_player_does_not_take_a_unit_out_of_the_wave) {
+    botCaptain_t *captain = sent_camp(1);
+    player_t *player = &game.clients[CAPT_BOT].ps;
+    T_ASSERT(!G_BotSuicideUnits(player, 1, CAPT_FOOT, MAX_PLAYERS));
+    T_EQ(G_BotCaptainSize(captain), 1u);
+    G_BotShutdown();
+}
+
+/* The once-a-second search reads both the released unit and the player it was sent against. */
+TEST(wc3_suicide_units, a_saved_order_needs_a_unit_and_a_valid_player) {
+    cstring_t file = Test_TempPath("bot-sent-invalid.bin");
+    sent_camp(1);
+    edict_t *unit = sent_one();
+    botHoming_t *order = level.bots[CAPT_BOT].removed_guards;
+    order->unit = NULL;
+    T_ASSERT(!WriteGame(file));
+    order->unit = unit;
+    order->victim = MAX_PLAYERS;
+    T_ASSERT(!WriteGame(file));
+    order->victim = -1;
+    T_ASSERT(WriteGame(file));
+    remove(file);
+    G_BotShutdown();
+}
+
 TEST(wc3_suicide_units, a_loaded_game_keeps_them_going) {
     cstring_t file = Test_TempPath("bot-sent.bin");
     sent_camp(1);

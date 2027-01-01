@@ -1166,6 +1166,9 @@ bool G_BotSuicideUnits(player_t *player, int32_t qty, uint32_t class_id, int32_t
     bot_t *bot = player ? G_BotState(PLAYER_NUM(player)) : NULL;
     int32_t sent = 0;
     if (!bot || qty <= 0 || !class_id) return qty <= 0;
+    /* A bad player id must not release units that can never find their target. */
+    if (target >= MAX_PLAYERS) return false;
+    if (target < 0) target = -1;
     if (bot->captains[BOT_CAPTAIN_ATTACK].state == BOT_CAPTAIN_RETREATING) return false;
     for (edict_t *unit; sent < qty && (unit = G_BotAssaultPick(bot, class_id)); sent++) {
         G_BotSendToDie(unit, target);
