@@ -880,10 +880,12 @@ static void MDLX_BakePickMotion(mdxModel_t *model) {
 static bool MDLX_IsWaterEmitter(mdxModel_t const *model, mdxParticleEmitter_t const *emitter) {
     static char const *const models[] = { "Waterfall", "Fountain", "Geyser", "Shoreline", "RisingWater", "WaterSpawn" };
     static char const *const textures[] = { "WaterWake", "Shoreline", "Foam", "Water\\Water0" };
-    FOR_LOOP(i, sizeof(models) / sizeof(*models)) if (strcasestr(model->info.name, models[i])) return true;
+    /* A full MODL name ends where the animation filename begins, even without a terminating NUL. */
+    FOR_LOOP(i, sizeof(models) / sizeof(*models))
+        if (bz_strncasestr(model->info.name, models[i], sizeof(model->info.name))) return true;
     if (!model->textures || emitter->TextureID >= (uint32_t)model->num_textures) return false;
     FOR_LOOP(i, sizeof(textures) / sizeof(*textures))
-        if (strcasestr(model->textures[emitter->TextureID].path, textures[i])) return true;
+        if (bz_strcasestr(model->textures[emitter->TextureID].path, textures[i])) return true;
     return false;
 }
 

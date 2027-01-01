@@ -77,8 +77,12 @@ TEST(renderer_model, water_is_told_from_fire_by_the_names_of_the_stock_files) {
     static struct { char const *model, *texture; bool water; } const cases[] = {
         { "Waterfall", "ReplaceableTextures\\Water\\Water00.blp", true },
         { "City_Fountain", "Textures\\CityStructures.blp", true },
+        { "Cliff_WaTeRfAlL_A", "Textures\\Mist.blp", true },
         { "Shoreline0", "Textures\\ShorelineParticleXY.blp", true },
         { "HumanDestroyerShip", "Textures\\WaterWake3.blp", true },
+        { "Boat", "Textures\\WhiteFoAm.blp", true },
+        { "Boat", "ReplaceableTextures\\WATER\\water01.blp", true },
+        { "Boat", "Textures\\WaterWak.blp", false },
         { "HumanDestroyerShip", "Textures\\Dust5A.blp", false },
         { "TownBurningFireEmitter", "Textures\\Clouds8x8.blp", false },
         { "WaterElementalMissile", "Textures\\WaterBlobs1.blp", false }, /* a spell */
@@ -92,4 +96,18 @@ TEST(renderer_model, water_is_told_from_fire_by_the_names_of_the_stock_files) {
         MDLX_PrepareInstancing(&model);
         T_EQ(emitter.water, cases[i].water);
     }
+}
+
+TEST(renderer_model, a_full_model_name_does_not_match_the_animation_filename) {
+    mdxParticleEmitter_t emitter = { 0 };
+    mdxModel_t model = { .emitters = &emitter };
+    size_t const size = sizeof(model.info.name);
+    memset(model.info.name, 'x', size);
+    strlcpy(model.info.animationFile, "Fountain.mdx", sizeof(model.info.animationFile));
+    MDLX_PrepareInstancing(&model);
+    T_ASSERT(!emitter.water);
+
+    memcpy(model.info.name + size - 6, "GEYSER", 6);
+    MDLX_PrepareInstancing(&model);
+    T_ASSERT(emitter.water);
 }
