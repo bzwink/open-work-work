@@ -108,6 +108,7 @@ extern const shader_desc_t sd_commandbutton;/* generic clockwise radial shade */
 extern const shader_desc_t sd_minimap_fog;  /* fog-of-war overlay with y-flip */
 extern const shader_desc_t sd_default;      /* ground/world per-vertex lighting */
 extern const shader_desc_t sd_model;        /* shared skinned model (MDX/M2/M3) */
+extern const shader_desc_t sd_model_maps;   /* its layers with maps of their own (modelState_t.materialMaps) */
 cstring_t R_ShaderDefines(bool instancing);
 
 typedef struct { uint32_t requests, binds; } shaderBindStats_t;

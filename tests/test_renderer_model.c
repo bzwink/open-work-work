@@ -4005,6 +4005,30 @@ TEST(renderer_shader, instanced_cache_keeps_one_identity_palette_entry) {
     R_ShutdownModelShader();
 }
 
+/* Classic models paid for maps they do not have, so those have programs of their own, compiled when a layer needs one. */
+TEST(renderer_shader, only_layers_with_maps_draw_with_the_maps_program) {
+    static cstring_t const maps[] = { "u_orm", "u_normals", "u_emissive", "u_team", "u_occlusion", "map_tint" };
+    FOR_LOOP(i, sizeof(maps) / sizeof(maps[0])) {
+        test_shader_source(1, &sd_model, false, NULL);
+        T_NULL(strstr(shader_src, maps[i]));
+        test_shader_source(1, &sd_model_maps, false, NULL);
+        T_NOT_NULL(strstr(shader_src, maps[i]));
+    }
+    reset_shader();
+    modelProg_t *shader = R_ModelShader();
+    shader->state.boneCount = 1;
+    shader->state.scene.mode = LIGHTING_ENHANCED;
+    R_ApplyShader(shader);
+    T_EQ(shader_test.links, 1);
+    shader->state.materialMaps = true;
+    FOR_LOOP(i, 2) R_ApplyShader(shader);
+    T_EQ(shader_test.links, 2);
+    shader->state.materialMaps = false;
+    R_ApplyShader(shader);
+    T_EQ(shader_test.links, 2);
+    R_ShutdownModelShader();
+}
+
 /* A rejected stage must terminate before binding or caching an invalid/unskinned program. */
 TEST(renderer_shader, failed_compile_or_link_never_returns_a_model_fallback) {
     static const GLenum stages[] = { GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_LINK_STATUS };
