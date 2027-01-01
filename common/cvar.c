@@ -908,6 +908,8 @@ static void Cvar_InitOptions(void) {
               "what the bars over units are coloured by: 0=life (1.29.2), 1=whose unit it is, 2=the same, colour-blind safe");
     Cvar_GetD("cl_game_timer",    "1",                 CVAR_ARCHIVE | CVAR_UI | CVAR_USERINFO,
               "1=the elapsed game time under the day/night clock (Reforged 2.0's timer; /time flips it for a game)");
+    Cvar_GetD("cl_reforged_hud",  "0",                 CVAR_USERINFO,
+              "1=this game draws Reforged's art (fs_reforged and a readable install); set at the start, tells the game how to lay out the HUD");
     Cvar_GetD("cl_mine_workers",  "1",                 CVAR_ARCHIVE | CVAR_UI | CVAR_USERINFO,
               "1=the number of your workers on each mine they harvest, over the mine (Reforged 2.0's counter)");
     Cvar_GetD("cl_ally_cursors",  "1",                 CVAR_ARCHIVE | CVAR_UI | CVAR_USERINFO,
