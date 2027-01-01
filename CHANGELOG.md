@@ -7,6 +7,61 @@ into `## X.Y.Z (YYYY-MM-DD)`.
 
 ## Unreleased
 
+## 0.26.0 (2027-01-01)
+
+**The Brandon Zwink Release.** Every feature and fix in this release began with one of
+[Brandon Zwink’s 13 contributions](https://github.com/saschb2b/open-work-work/pulls?q=is%3Apr+author%3Abzwink+merged%3A2027-01-01).
+Thank you, [@bzwink](https://github.com/bzwink), for following Tyrande all the way to Mount Hyjal
+and for noticing even the colour of the rain on the way in.
+
+**Finish your current mission before updating.** Previous saves cannot be loaded. Campaign progress carries
+over. Use the same version on every computer in a multiplayer game because the computer players behave differently.
+
+### Highlights
+
+- **Fire and spells can light up a whole battle.** With Enhanced Lighting on, enter `r_glow_lights 1` in the
+  console. Watch the light from burning buildings and passing missiles move across the ground and nearby units.
+  Add `r_flicker 1` for flickering firelight. Both start off.
+- **Tyrande can keep gaining levels between missions.** Reaching one mission’s level cap used to stop a Hero
+  earning experience for the rest of the campaign. Each new mission now uses its own cap. Equipment grants
+  its bonuses just once. Heroes keep any extra bonuses they already gained in earlier versions.
+- **The trees protecting Furion are falling again.** In the third Night Elf mission, Ghouls kept trying to
+  chop down trees the map protects. They now keep cutting their way towards Furion, so the counter can fall
+  past 99. Wisps can still gather from protected trees.
+- **The rain is back on the Reign of Chaos menu.** With Enhanced Lighting, the rain used to fall almost black.
+  Its pale streaks show up against the storm clouds again. Smoke and other unshaded effects keep their colours too.
+- **Cave entrances blend into the cliffs.** The floor no longer flickers through the entrance. The rock around
+  it takes on the light and fog of the surrounding ground.
+- **Spells can glow and units can cast soft shadows at their feet.** Try `r_bloom 100` for the glow and
+  `r_contact_shading 1` for soft shading where units, trees and buildings meet the ground. Both start off.
+- **HDR works on Macs with Apple silicon.** On an HDR display, turn on HDR in Options under Video and restart.
+  Flames and spells can shine brighter than the white of the interface. The game follows the display’s
+  brightness as you adjust it.
+- **MetalFX keeps more detail at lower render scales on Mac.** With Render Scale below 100%, enter
+  `r_upscale 2` in the console. If MetalFX is unavailable, the game falls back to FSR 1.
+
+### Computer players and creeps
+
+- **The Undead attack in separate waves at Mount Hyjal.** In the last Night Elf mission, the first two waves
+  used to turn back and arrive with the third. Each wave now keeps fighting while the next one forms.
+
+### Units, combat and sight
+
+- **Hippogryphs fly to pick up Archers in the Reign of Chaos campaign.** Pick Up Archer and Mount Hippogryph
+  now bring nearby partners together even if they start out of reach.
+
+### Looks and sound
+
+- **Furion speaks his opening line once, on cue, after the sixth Night Elf mission.** He used to fall silent
+  and then repeat the line over the other voices.
+- **Waterfalls, torches and construction sites no longer drown out dialogue.** When several sources play the
+  same sound marked to play once, each player hears the closest one.
+
+### Fixes
+
+- **You can save and resume beyond the gate in the fifth Night Elf mission.** When a mission replaced
+  its quests, loading a save could send you back to the start.
+
 ## 0.25.0 (2026-12-30)
 
 Open Work Work and its map editor now draw with Metal by default on Macs with Apple silicon, and a playable iPadOS port arrives with touch controls, a launcher and Internet play over Epic Online Services. Night Elf Hide works properly in the second Night Elf mission and hides everyone selected, completed quest names and icons display cleanly in the Quests window, Always show Health Bars covers enemy and neutral units too, uncastable targeted spells refuse immediately on click, and affected saved games no longer refuse to load. This version plays together with 0.24.0, 0.24.1 and 0.24.2 in LAN and Internet games, and 0.24.2 saved games and replays still open.

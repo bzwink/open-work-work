@@ -26,6 +26,7 @@ Search this index by topic. [AGENTS.md](https://github.com/saschb2b/open-work-wo
 | Browser static hosting on GitHub Pages, Service Worker isolation and example | [docs/platform/browser-github-pages.md](platform/browser-github-pages.md) |
 | Product pages, downloads and wiki redirects on GitHub Pages | [docs/website.md](website.md) |
 | One More Game trailer, captions, chapter markers, edit list and War Drums score | [docs/trailer.md](trailer.md) |
+| The Brandon Zwink Release, Night Elf campaign fixes, firelight, HDR and MetalFX in 0.26.0 | [Release notes](releases/v0.26.0.md) |
 | PortMaster, custom Heroes and bridge targeting in 0.19.0 | [Release notes](releases/v0.19.0.md) |
 | Windows launcher update fix in 0.17.1 | [Release notes](releases/v0.17.1.md) |
 | Player highlights and compatibility for 0.17.0 | [Release notes](releases/v0.17.0.md) |
