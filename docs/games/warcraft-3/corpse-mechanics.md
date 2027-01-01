@@ -97,6 +97,9 @@ Engine, Skeleton, Treant, Water Elemental, Wisp, Phoenix, Goblin Sapper. A Footm
 both. `G_UnitBlowsUp` (`units/death_timing.c`) holds the rule. `resolve_splash_point_hit` arms the explosion around
 each artillery hit and disarms a survivor, so nothing new is saved.
 
+The body stays until its death has reached the triggers (`unit_decay_gone`). It was freed in the frame of the kill, so a
+map that counts its dead missed it: a Glaive Thrower's kill of the last tomb guard in The Broken Isles never won the map.
+
 A unit loses its shadow with the killing blow (`RF_NO_SHADOW` in `unit_die`), buildings and Heroes included.
 Resurrection, `ReviveHero` and a Hero's Reincarnation give it back. The Footman that Reincarnation brought back had
 none, and Open Work Work copies that.
