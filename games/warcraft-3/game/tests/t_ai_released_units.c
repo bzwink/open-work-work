@@ -6,6 +6,7 @@
 #ifdef BZ_TESTS
 #include "t_captain_fixture.h"
 #include "../ai/bot_spawn_guard.h"
+#include "../ai/bot_units.h"
 
 void SP_monster_tree(edict_t *self);
 
@@ -127,6 +128,17 @@ TEST(wc3_ai_released_units, a_wood_pass_leaves_the_scripts_peasants_alone) {
 
 TEST(wc3_ai_released_units, a_gold_pass_leaves_the_scripts_peasants_alone) {
     aru_harvest(MAKEFOURCC('h','p','e','a'), &aru_peasant, true);
+}
+
+/* A Wisp needs neither an axe nor a drop-off. It gathers even from a tree that cannot be felled. */
+TEST(wc3_ai_released_units, a_wisp_can_harvest_a_protected_tree) {
+    aru_begin();
+    edict_t *worker = aru_worker(MAKEFOURCC('e','w','s','p'), &aru_wisp, 0);
+    G_BotUnitsReset(); /* aru_worker supplies the missing unit flag after creation */
+    G_SetUnitFlag(aru_tree, UNIT_FLAG_INVULNERABLE, true);
+    aru_pass(1, false);
+    T_ASSERT(aru_gathers(worker, aru_tree));
+    aru_end();
 }
 
 TEST(wc3_ai_released_units, a_wood_pass_leaves_the_scripts_wisps_alone) {

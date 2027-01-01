@@ -1,6 +1,8 @@
 #include "ai/bot_tree.h"
+#include "ai/bot_captain.h"
 #include "ai/bot_master.h"
 #include "ai/bot_route.h"
+#include "skills/s_skills.h"
 #include "skills/s_wisp_trees.h"
 
 #define BOT_TREE_RANGE 1200.0f // world units from town to tree; retail lists 1195.6 but skips 1202.5 (#1296)
@@ -107,4 +109,26 @@ edict_t *G_BotNextTree(botTown_t *town) {
         if (G_BotTreeStands(slot)) return slot->tree;
     }
     return NULL;
+}
+
+static bool tree_yields(edict_t const *tree) {
+    return tree && tree->inuse && tree->targtype == TARG_TREE && !M_IsDead(tree) && !G_UnitHasFlag(tree, UNIT_FLAG_INVULNERABLE);
+}
+
+/* The tree a woodcutter gets for a listed one no axe can fell. Night Elf 3 protects every tree round the Undead base and
+ * sends three Ghouls to those that hide Furion, with a Graveyard beside them; the first wood pass called them home to
+ * chop at protected trees for the rest of the mission, and Trees Remaining stayed at 99. One at a tree that falls keeps
+ * it, another takes the one nearest a drop-off. BZ_COMPAT_GUESS: how 1.29.2 passes such trees over is unknown. */
+edict_t *G_BotOpenTree(edict_t *unit, edict_t *tree) {
+    edict_t *own = unit->orders ? unit->orders->resource_goal : NULL, *best = NULL;
+    float least = 0;
+    /* A Wisp gathers without cutting a tree or returning to a drop-off. Redirecting it left it idle. */
+    if (!tree || !G_UnitHasFlag(tree, UNIT_FLAG_INVULNERABLE) || S_WispHarvestCanLumber(unit)) return tree;
+    if (G_BotHarvesting(unit, RETURN_RESOURCE_LUMBER) && tree_yields(own)) return own;
+    FILTER_EDICTS(drop, S_CanReturnResourceAt(unit, drop, RETURN_RESOURCE_LUMBER))
+        FILTER_EDICTS(ent, tree_yields(ent)) {
+            float const dist = Vector2_distance(&drop->s.origin2, &ent->s.origin2);
+            if ((!best || dist < least) && !S_HarvestTreeCrowded(ent)) best = ent, least = dist;
+        }
+    return best;
 }

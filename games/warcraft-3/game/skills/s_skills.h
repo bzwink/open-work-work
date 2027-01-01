@@ -882,6 +882,7 @@ typedef enum {
 	RETURN_RESOURCE_LUMBER = 2,
 } returnResource_t;
 
+bool S_HarvestTreeCrowded(edict_t *tree); /* the next worker sent to it goes to a neighbour instead */
 bool S_CanReturnResourceAt(edict_t *unit, edict_t *building, returnResource_t resource);
 edict_t *S_FindNearestResourceDropoff(edict_t *unit, returnResource_t resource);
 void S_SetCarriedResource(edict_t *unit, returnResource_t resource, uint32_t amount);

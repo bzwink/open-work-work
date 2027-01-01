@@ -837,6 +837,9 @@ void G_BotHarvest(player_t *player, int32_t town_id, int32_t peons, bool gold) {
         G_BotHarvesting(unit, resource) && G_BotGatherer(unit, NULL) && !G_BotHarvesterReserved(bot, unit) &&
         !G_BotCaptainHasUnit(bot, unit)) {
         G_BotReserveHarvester(bot, unit); peons--;
+        if (gold || !unit->orders || !unit->orders->resource_goal) continue;
+        edict_t *open = G_BotOpenTree(unit, unit->orders->resource_goal); /* the next tree it took itself may be protected */
+        if (open && open != unit->orders->resource_goal) G_BotGatherer(unit, open);
     }
     while (peons-- > 0) {
         edict_t *best = NULL;
@@ -861,7 +864,7 @@ void G_BotHarvest(player_t *player, int32_t town_id, int32_t peons, bool gold) {
         G_BotReserveHarvester(bot, best);
         /* A woodcutter takes the town's next listed tree (#1226), with the lumber it has as well: 1.29.2's Ghouls went back
          * to the trees with ten each and brought home twenty (ai-wood-threat.j, scene 2). Ours went home first. */
-        if (!gold && !(best->harvest && best->harvest->gold) && !(target = G_BotNextTree(&bot->towns[town_id]))) return;
+        if (!gold && !(best->harvest && best->harvest->gold) && !(target = G_BotOpenTree(best, G_BotNextTree(&bot->towns[town_id])))) return;
         if (target && G_BotGatherer(best, target)) continue;
         if ((best->harvest ? best->harvest->gold : 0))
             harvest_gold_return_to(best, town ? town : S_FindNearestResourceDropoff(best, RETURN_RESOURCE_GOLD));
