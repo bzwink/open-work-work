@@ -1640,6 +1640,7 @@ typedef struct particle_s {
     bool placed;        /* sorted by `pivot`; any other draws after the placed ones of its priority */
     bool drawn;         /* the open particle pass has drawn it */
     bool fogged;        /* fades into the view's distance fog (viewDef_t.fogEnable); set by the spawner */
+    bool unshaded;      /* Enhanced lighting leaves its colour as authored; set by the spawner */
     float size_value_scale;
     float size_time_scale;
     float time;

@@ -28,6 +28,7 @@ typedef struct particleBatch_s {
     uint32_t first, count, texcount;
     BLEND_MODE blend_mode;
     bool fogged; /* its particles take the view's distance fog */
+    bool lit; /* Enhanced lighting lights its particles */
 } particleBatch_t;
 
 
@@ -40,7 +41,7 @@ typedef struct particleState_s {
     int fogOfWar;
     bool alphaKey;
     float alphaCutoff;
-    bool lit;            /* Enhanced lighting lights this batch: blended or opaque, not additive or modulated */
+    bool lit;            /* Enhanced lighting lights this batch: R_BlendTakesLight, no unshaded emitter */
     bool fogEnable;      /* this batch fades into the view's distance fog */
     vec3_t fogColor;
     vec4_t fogParams;    /* start, end, density, fogEquation_t: R_SceneFogParams */
@@ -164,7 +165,7 @@ cparticle_t *R_SpawnParticle(void) {
     p->use_uv_phases = false;
     p->priority = 0;
     p->rank = 0;
-    p->placed = p->drawn = p->fogged = false;
+    p->placed = p->drawn = p->fogged = p->unshaded = false;
     p->uv_start = p->uv_mid = p->uv_end = 0;
     p->uv_life_start = p->uv_life_end = p->uv_life_repeat = 0;
     p->uv_decay_start = p->uv_decay_end = p->uv_decay_repeat = 0;
@@ -470,15 +471,25 @@ static void R_UploadParticles(buffer_t const *buffer, particleVertex_t const *pv
     R_Call(glBufferData, GL_ARRAY_BUFFER, sizeof(particleVertex_t) * (pv - particles_resources.vertices), particles_resources.vertices, GL_DYNAMIC_DRAW);
 }
 
-/* Keep interleaved textures in vertex order; blend or fog changes and a full sampler set end the batch. */
+/* Smoke, dust and blood take the scene's light; additive and modulated effects (fire, magic) glow as authored. */
+static bool R_BlendTakesLight(BLEND_MODE mode) {
+    return tr.scene.mode == LIGHTING_ENHANCED &&
+        (mode == BLEND_MODE_BLEND || mode == BLEND_MODE_NONE || mode == BLEND_MODE_ALPHAKEY);
+}
+
+/* Keep interleaved textures in vertex order; blend, fog or light changes and a full sampler set end the batch. */
 static uint32_t R_ParticleTextureSlot(particleBatch_t *batch, cparticle_t const *p) {
     texture_t const *texture = p->texture ? p->texture : particles_resources.texture;
-    if (batch->count && (batch->blend_mode != p->blend_mode || batch->fogged != p->fogged)) return BZ_PARTICLE_TEXTURES;
+    /* Fix: unshaded emitters were lit too, so the white rain of the Reign of Chaos menu fell nearly black. */
+    bool const lit = !p->unshaded && R_BlendTakesLight(p->blend_mode);
+    if (batch->count && (batch->blend_mode != p->blend_mode || batch->fogged != p->fogged || batch->lit != lit))
+        return BZ_PARTICLE_TEXTURES;
     FOR_LOOP(i, batch->texcount)
         if (batch->textures[i] == texture) return i;
     if (batch->texcount == BZ_PARTICLE_TEXTURES) return BZ_PARTICLE_TEXTURES;
     batch->blend_mode = p->blend_mode;
     batch->fogged = p->fogged;
+    batch->lit = lit;
     batch->textures[batch->texcount] = texture;
     return batch->texcount++;
 }
@@ -516,9 +527,7 @@ static void R_DrawParticleBatch(particleBatch_t const *batch, texture_t const **
     /* Fix (#3162): alpha key kept texels from 128 on and the other modes all of them, so modulated smoke darkened a
      * whole square where 1.29.2 leaves its transparent texels out. */
     particles_resources.shader.state.alphaCutoff = R_AlphaCutoff(blend_mode);
-    /* Smoke, dust and blood take the scene's light; additive and modulated effects (fire, magic) glow as authored. */
-    particles_resources.shader.state.lit = blend_mode == BLEND_MODE_BLEND || blend_mode == BLEND_MODE_NONE ||
-        blend_mode == BLEND_MODE_ALPHAKEY;
+    particles_resources.shader.state.lit = batch->lit;
     /* Fix (#3131): the program knew no distance fog, so smoke stood bright over ground that had faded to black. */
     particles_resources.shader.state.fogEnable = batch->fogged && tr.viewDef.fogEnable;
     R_SetAlphaKeyState(blend_mode == BLEND_MODE_ALPHAKEY);
@@ -559,7 +568,7 @@ static void R_FlushParticles(texture_t const *texture, mat4_t const *matrix, par
     R_UploadParticles(particles_resources.sprites, pv);
     texture_t const *bound[BZ_PARTICLE_TEXTURES] = {0};
     GLboolean const cull_enabled = R_BeginParticleDraws(matrix);
-    R_DrawParticleBatch(&(particleBatch_t){ .textures = {texture ? texture : particles_resources.texture}, .texcount = 1, .count = (uint32_t)(pv - particles_resources.vertices), .blend_mode = blend_mode }, bound);
+    R_DrawParticleBatch(&(particleBatch_t){ .textures = {texture ? texture : particles_resources.texture}, .texcount = 1, .count = (uint32_t)(pv - particles_resources.vertices), .blend_mode = blend_mode, .lit = R_BlendTakesLight(blend_mode) }, bound);
     if (cull_enabled) R_Call(glEnable, GL_CULL_FACE);
 }
 
