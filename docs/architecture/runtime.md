@@ -319,6 +319,7 @@ All cvars registered in `Cvar_Init()`:
 | `r_fxaa` | `"0"` | CVAR_ARCHIVE | FXAA on the 3D view |
 | `r_gamma` | `"1"` | CVAR_ARCHIVE | Display gamma over the whole frame, UI included; above 1 brighter (clamped to 0.5..3) |
 | `r_unit_shadows` | `"1"` | CVAR_ARCHIVE, CVAR_UI | Shadows: `0` off, `1` classic (shadow textures and baked terrain shadows), `2` real-time shadow map ([model shader](model-shader.md#real-time-shadows)) |
+| `r_fire_shadows` | `"0"` | CVAR_ARCHIVE | `1` lets the four strongest fires and spells in view cast shadows; needs `r_lighting 1` and `r_unit_shadows 2` ([fire shadows](environment-lighting.md#fire-shadows)) |
 | `r_glow_lights` | `"0"` | CVAR_ARCHIVE | With `r_lighting 1`, let particles from fires, missiles and spells illuminate their surroundings ([particle lights](environment-lighting.md#particle-lights)) |
 | `r_flicker` | `"0"` | CVAR_ARCHIVE | With `r_lighting 1`, `1` makes warm local lights waver |
 | `r_player_colors` | `"0"` | CVAR_ARCHIVE, CVAR_UI | Palette of player-colour tints: `0` Classic (1.29.2), `1` Reforged; each player's own, read every frame ([player color setting](../games/warcraft-3/team-colors.md#player-color-setting)) |

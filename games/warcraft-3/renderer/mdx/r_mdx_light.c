@@ -156,6 +156,11 @@ void MDLX_SceneLightsBeginView(void) {
     scene_view_collected = true;
 }
 
+rModelLight_t *MDLX_SceneLights(int *count) {
+    *count = scene_lights[scene_cur].count;
+    return scene_lights[scene_cur].lights;
+}
+
 int MDLX_SceneLightsCount(void) { return scene_lights[MDLX_SceneLightsReadSlot()].count; }
 
 /* Add omni lights into the active view buffer, deduplicating by position and evicting the light farthest

@@ -1,7 +1,7 @@
 /* Render a straight blocker edge at eight pixels per shadow texel. The first row sees a contact,
  * the second a high caster. Green and blue isolate the indirect and fully lit ground responses. */
 typedef struct {
-    int lightMode, depth;
+    int lightMode, depth, localShadows;
 } edgeState_t;
 
 #define SHADER_TYPE edgeState_t
@@ -10,6 +10,7 @@ static shader_desc_t const sd_edge = {
     .Uniforms = {
         UNIFORM(lightMode, UT_INT, PRECISION_LOW),
         UNIFORM(depth, UT_SAMPLER_2D, PRECISION_HIGH),
+        UNIFORM(localShadows, UT_SAMPLER_2D, PRECISION_HIGH),
     },
     .Attributes = { ATTRIB(position, attrib_position, UT_FLOAT_VEC3) },
     .VertexBody = "vec4 vert() { return vec4(a_position, 1.0); }\n",

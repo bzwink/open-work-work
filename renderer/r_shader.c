@@ -271,6 +271,7 @@ const shader_desc_t sd_default = {
         UNIFORM(texture,        UT_SAMPLER_2D, PRECISION_LOW),
         UNIFORM(shadowmap,      UT_SAMPLER_2D, PRECISION_LOW),
         UNIFORM(fogOfWar,       UT_SAMPLER_2D, PRECISION_LOW),
+        UNIFORM(localShadows,   UT_SAMPLER_2D, PRECISION_HIGH),
         UNIFORM(fogEnable,      UT_BOOL,       PRECISION_LOW),
         UNIFORM(fogColor,       UT_FLOAT_VEC3, PRECISION_LOW),
         UNIFORM(fogParams,      UT_FLOAT_VEC4, PRECISION_HIGH),
@@ -477,6 +478,7 @@ const shader_desc_t sd_model = {
         UNIFORM(shadowMode,                UT_INT,        PRECISION_LOW),
         /* Instanced variant only: float32 matrices need a highp sampler on GLES (the prologue's default is lowp). */
         UNIFORM(instances,                 UT_SAMPLER_2D, PRECISION_HIGH),
+        UNIFORM(localShadows,              UT_SAMPLER_2D, PRECISION_HIGH),
         UNIFORM(instanceBase,              UT_INT,        PRECISION_HIGH),
         BZ_SCENE_UNIFORMS,
     },
@@ -790,6 +792,8 @@ static shaderProg_t shadow_splat_classic;
 static shaderProg_t model_shader_classic;
 static shaderProg_t instanced_shader_classic;
 
+#include "renderer/r_shader_fires.inc"
+
 static shaderProg_t *R_SelectClassicShader(shaderProg_t *prog, void const *state) {
     if (prog == &tr.shader_default.prog) {
         defaultState_t const *s = state;
@@ -836,7 +840,7 @@ void R_UploadShader(shaderProg_t *prog, void const *state) {
         return;
     }
     R_EnsureBuiltinShader(prog);
-    if (!gs_apply(prog, state)) Sys_Exit(EXIT_FAILURE);
+    if (!gs_apply(R_SelectFireShader(prog, state), state)) Sys_Exit(EXIT_FAILURE);
 }
 
 static void R_LoadModelShader(modelProg_t *out, bool instancing) {
@@ -844,6 +848,7 @@ static void R_LoadModelShader(modelProg_t *out, bool instancing) {
     R_LoadShader(&sd_model, R_ShaderDefines(instancing), out);
 
     out->state.alphaCutoff = ALPHA_CUT_KEY;
+    out->state.localShadows = BZ_LOCAL_SHADOW_UNIT;
 }
 
 /* Returns the shared model shader, compiling it on first call. All three model
@@ -919,6 +924,8 @@ void R_ShutdownModelShader(void) {
     R_DeleteShader(&instanced_shader.prog);
     R_DeleteShader(&model_shader_classic);
     R_DeleteShader(&instanced_shader_classic);
+    R_DeleteShader(&model_shader_fires);
+    R_DeleteShader(&instanced_shader_fires);
     model_shader_loaded = instanced_shader_loaded = false;
 }
 
@@ -936,6 +943,7 @@ static void R_EnsureBuiltinShader(shaderProg_t *prog) {
     if (!prog || prog->progid) return;
     if (prog == &tr.shader_default.prog) {
         R_LoadShader(&sd_default, R_ShaderDefines(false), &tr.shader_default);
+        tr.shader_default.state.localShadows = BZ_LOCAL_SHADOW_UNIT;
         return;
     }
     FOR_LOOP(i, sizeof(builtin_shaders) / sizeof(*builtin_shaders)) {
@@ -967,6 +975,7 @@ void R_LoadBuiltinShaders(void) {
         memset(builtin_shaders[i].shader, 0, sizeof(*builtin_shaders[i].shader));
     memset(&tr.shader_default, 0, sizeof(tr.shader_default));
     memset(&default_shader_classic, 0, sizeof(default_shader_classic));
+    memset(&default_shader_fires, 0, sizeof(default_shader_fires));
     memset(&shadow_splat_classic, 0, sizeof(shadow_splat_classic));
     /* Only the UI shader is compiled eagerly; every other builtin compiles lazily on first draw. */
     R_LoadShader(&sd_unlit, R_ShaderDefines(false), &tr.shader_ui);
@@ -977,5 +986,6 @@ void R_ShutdownBuiltinShaders(void) {
         R_DeleteShader(&builtin_shaders[i].shader->prog);
     R_DeleteShader(&tr.shader_default.prog);
     R_DeleteShader(&default_shader_classic);
+    R_DeleteShader(&default_shader_fires);
     R_DeleteShader(&shadow_splat_classic);
 }
