@@ -309,6 +309,8 @@ All cvars registered in `Cvar_Init()`:
 | `vid_hidden` | `"0"` | 0 | Create the window hidden, for scripted captures; registered here so `+vid_hidden 1` is applied before `R_Init` (unregistered, it ran as a late command after the window opened and was refused) |
 | `vid_native` | `"0"` | CVAR_ARCHIVE | Use the current SDL desktop resolution instead of `vid_mode` |
 | `vid_fullscreen` | `"0"` | CVAR_ARCHIVE | Fullscreen policy; native + fullscreen uses fullscreen-desktop |
+| `r_bloom` | `"0"` | CVAR_ARCHIVE | Glow around bright things in the 3D view, `0` off, `100` normal, up to `200` ([post-processing](../video-and-graphics-options.md#post-processing)) |
+| `r_contact_shading` | `"0"` | CVAR_ARCHIVE | `1` shades the ground softly where units, buildings and trees meet it |
 | `r_particles` | `"2"` | CVAR_ARCHIVE | Rate emitters keep a quarter (`0` low), half (`1` medium) or all (`2` high) of their particles; burst (squirt) emitters always fire whole |
 | `r_anisotropy` | `"1"` | CVAR_ARCHIVE | Anisotropic texture filtering, `1` off up to `16` (the driver's maximum); applies at once to every cached texture |
 | `r_render_scale` | `"100"` | CVAR_ARCHIVE | 3D view resolution in percent (50 to 100); the UI stays at the drawable's size |

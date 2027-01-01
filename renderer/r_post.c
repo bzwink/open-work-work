@@ -42,6 +42,10 @@ typedef struct postState_s {
     float gamma;
     int sceneTex, hasScene, preview, pattern, capture;
     vec2_t nits;
+    mat4_t inverse;         /* contact shading: clip space to the world */
+    mat4_t fogMatrix;       /* contact shading: the world to the fog-of-war texture, bound as sceneTex */
+    vec2_t haze;            /* contact shading: the scene fog's start and end, both 0 without one */
+    vec2_t view;            /* contact shading: half the view's scale, a world unit at eye depth 1 in texture units */
 } postState_t;
 
 typedef struct postProg_s {
@@ -76,6 +80,10 @@ typedef struct {
         UNIFORM(pattern,   UT_INT,        PRECISION_LOW), \
         UNIFORM(capture,   UT_INT,        PRECISION_LOW), \
         UNIFORM(nits,      UT_FLOAT_VEC2, PRECISION_HIGH), \
+        UNIFORM(inverse,   UT_FLOAT_MAT4, PRECISION_HIGH), \
+        UNIFORM(view,      UT_FLOAT_VEC2, PRECISION_HIGH), \
+        UNIFORM(fogMatrix, UT_FLOAT_MAT4, PRECISION_HIGH), \
+        UNIFORM(haze,      UT_FLOAT_VEC2, PRECISION_HIGH), \
     }, \
     .Attributes = { \
         ATTRIB(position, attrib_position, UT_FLOAT_VEC3), \
@@ -266,6 +274,8 @@ static bool R_PostTarget(postTarget_t *t, size2_t size, bool hdr) {
     return true;
 }
 
+static GLenum post_blend[2] = { GL_ONE, GL_ZERO }; /* how a pass meets its target; replaces it but in R_PostOver */
+
 /* One full-screen pass from `src` into the bound framebuffer, whose viewport the caller set. */
 static void R_PostDraw(postProg_t *prog, GLuint src, size2_t size) {
     static vertex_t quad[6];
@@ -274,7 +284,12 @@ static void R_PostDraw(postProg_t *prog, GLuint src, size2_t size) {
     prog->state.texture = 0;
     prog->state.texel = MAKE(vec2_t, 1.0f / size.width, 1.0f / size.height);
     prog->state.size = MAKE(vec2_t, size.width, size.height);
-    R_Call(glDisable, GL_BLEND);
+    if (post_blend[1] == GL_ZERO) {
+        R_Call(glDisable, GL_BLEND);
+    } else {
+        R_Call(glEnable, GL_BLEND);
+        R_Call(glBlendFunc, post_blend[0], post_blend[1]);
+    }
     R_Call(glDisable, GL_DEPTH_TEST);
     R_Call(glDisable, GL_CULL_FACE);
     R_Call(glDepthMask, GL_FALSE);
@@ -293,8 +308,9 @@ static void R_PostDraw(postProg_t *prog, GLuint src, size2_t size) {
 static int R_PostCvar(cstring_t name, cstring_t fallback) { return ri.CvarString ? atoi(ri.CvarString(name, fallback)) : 0; }
 
 #include "r_hdr_frame.inc"
+#include "r_post_scene.inc"
 
-bool R_PostWanted(void) { return R_PostCvar("r_fxaa", "0") || R_PostCvar("r_sharpen", "0") > 0; }
+bool R_PostWanted(void) { return R_PostContactWanted() || R_PostBloomWanted() || R_PostCvar("r_fxaa", "0") || R_PostCvar("r_sharpen", "0") > 0; }
 
 
 static postSettings_t R_PostSettings(void) {
@@ -353,6 +369,7 @@ void R_PostGamma(GLuint drawable, size2_t size) {
 void R_ShutdownPost(void) {
     postProg_t *const progs[] = { &post.copy, &post.gamma, &post.fxaa, &post.easu, &post.rcas };
     R_HDRShutdown();
+    R_PostSceneShutdown();
     FOR_LOOP(i, sizeof(post.pass) / sizeof(*post.pass)) R_PostReleaseTarget(&post.pass[i]);
     R_PostReleaseTarget(&post.frame);
     if (post.loaded) FOR_LOOP(i, sizeof(progs) / sizeof(*progs)) R_DeleteShader(&progs[i]->prog);

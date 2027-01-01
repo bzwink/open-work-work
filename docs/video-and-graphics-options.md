@@ -57,14 +57,26 @@ the main menu and 0.027125 of 0.125 in the in-game dialog. That share is where g
 ## Post-processing
 
 `R_BeginScaledView` (`renderer/r_main.c`) renders the world view into an offscreen colour texture when
-`r_render_scale` is below 100 or a post effect is on (`R_PostWanted`: FXAA or sharpening). `R_EndScaledView` hands it to
-`R_PostComposite` (`renderer/r_post.c`), which runs the passes `R_PostPlan` (`renderer/r_post.h`) picks, each a
-full-screen triangle pair over `RBUF_TEMP1`:
+`r_render_scale` is below 100 or a post effect is on (`R_PostWanted`: FXAA, sharpening, glow or contact shading).
+`R_EndScaledView` hands it to `R_PostComposite` (`renderer/r_post.c`), which runs the passes `R_PostPlan`
+(`renderer/r_post.h`) picks, each a full-screen triangle pair over `RBUF_TEMP1`:
 
 1. FXAA (`r_fxaa`) at the render size: Lottes' console variant, four diagonal luma taps and a blur along the edge.
 2. The upscale to the drawable: EASU (`r_upscale 1`), AMD FidelityFX Super Resolution 1's 12-tap edge-directed kernel,
    when the view is scaled; otherwise a bilinear copy where a pass is still needed.
 3. RCAS (`r_sharpen`), FSR 1's sharpener, at the drawable size: `sharpness = exp2(-2 * (100 - r_sharpen) / 99)`.
+
+Two effects draw onto that texture before the passes (`renderer/r_post_scene.inc`), both off by default and without a
+row in Options:
+
+- **Contact shading** (`r_contact_shading 1`): ambient occlusion at half size from the view's depth, drawn between the
+  solid and the blended models, so water, fire and smoke are not darkened. Haze and the fog of war fade it out.
+- **Glow** (`r_bloom 100`): what is brighter than 0.7 and strongly coloured spreads through six halved copies. Pale stone
+  and snow hardly glow.
+
+`make test-renderer-shadow-pixels` draws a step in the same floor twice, hidden and visible, and checks its shadow
+and an unshaded patch of floor. A red patch checks that bloom reaches its neighbour only when enabled
+(`tests/test_renderer_post_scene.inc`).
 
 With nothing to do the view is blitted as before. The last pass keeps to the view's clip rectangle and the UI is drawn
 after it, so FXAA and sharpening never touch the HUD. `Post: <passes> WxH -> WxH` is logged once per change.

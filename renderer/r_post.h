@@ -38,6 +38,15 @@ static inline uint32_t R_PostPlan(postSettings_t set, size2_t size, size2_t nati
     return n;
 }
 
+/* The offscreen 3D view while it is drawn. */
+typedef struct {
+    GLuint fbo, color, depth;
+    size2_t size;
+} postSceneView_t;
+
+bool R_PostContactWanted(void);
+void R_PostContact(postSceneView_t const *view, viewDef_t const *def);
+void R_PostBloom(postSceneView_t const *view);
 bool R_PostWanted(void);
 bool R_PostComposite(postComposite_t const *in);
 void R_PostGamma(GLuint drawable, size2_t size);

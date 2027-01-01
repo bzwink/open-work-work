@@ -130,7 +130,7 @@ static struct {
 void R_ShutdownRenderScale(void) {
     if (r_scale.framebuffer) glDeleteFramebuffers(1, &r_scale.framebuffer);
     if (r_scale.color) R_DeleteGLTextures(1, &r_scale.color);
-    if (r_scale.depth) glDeleteRenderbuffers(1, &r_scale.depth);
+    if (r_scale.depth) R_DeleteGLTextures(1, &r_scale.depth);
     memset(&r_scale, 0, sizeof(r_scale));
 }
 
@@ -163,10 +163,14 @@ bool R_BeginScaledView(viewDef_t const *view) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, r_scale.color, 0);
-        glGenRenderbuffers(1, &r_scale.depth);
-        glBindRenderbuffer(GL_RENDERBUFFER, r_scale.depth);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, size.width, size.height);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, r_scale.depth);
+        glGenTextures(1, &r_scale.depth); /* a texture: contact shading reads it */
+        R_BindGLTexture(GL_TEXTURE_2D, r_scale.depth);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size.width, size.height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, r_scale.depth, 0);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             R_BindDefaultFramebuffer();
             R_ShutdownRenderScale();
@@ -195,7 +199,24 @@ bool R_BeginScaledView(viewDef_t const *view) {
 #endif
 }
 
+static postSceneView_t R_ScaledSceneView(void) {
+    return (postSceneView_t){ r_scale.framebuffer, r_scale.color, r_scale.depth, r_scale.size };
+}
+
+/* Between the solid and the blended draws of the world's own view; the pass that follows finds its state again. */
+static void R_ShadeContacts(void) {
+    if (!r_scale.framebuffer || r_default_framebuffer != r_scale.framebuffer) return;
+    if ((tr.viewDef.rdflags & RDF_NOWORLDMODEL) || !R_PostContactWanted()) return;
+    postSceneView_t const view = R_ScaledSceneView();
+    R_PostContact(&view, &tr.viewDef);
+    R_SetupViewport(&tr.viewDef.viewport);
+    R_SetupScissor(&tr.viewDef.scissor);
+    R_SetupGL(false);
+}
+
 void R_EndScaledView(viewDef_t const *view) {
+    postSceneView_t const scene = R_ScaledSceneView();
+    if (!(view->rdflags & RDF_NOWORLDMODEL)) R_PostBloom(&scene);
     rect_t clip = view->scissor;
     if (!clip.w && !clip.h) clip = (rect_t){0, 0, 1, 1};
     float left = MAX(view->viewport.x, clip.x), bottom = MAX(view->viewport.y, clip.y);
@@ -1187,6 +1208,7 @@ void R_RenderView(void) {
     if (!tr.viewDef.splat_before_entity) R_DrawSplatRects();
     R_ProfileStage(RP_ENTITIES);
     R_DrawEntities();
+    R_ShadeContacts();
     tr.render_phase = RENDER_PHASE_ALPHA;
     R_ProfileStage(RP_ALPHA);
     bool const particles = !(tr.viewDef.rdflags & RDF_NOPARTICLES);
