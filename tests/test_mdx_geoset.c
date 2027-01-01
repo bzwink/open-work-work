@@ -98,7 +98,9 @@ uint32_t MDLX_SceneIndex(renderEntity_t const *entity) {
  * a repeated (model, frame) of a model without a billboarded palette shares the palette recorded for it. */
 static struct { mdxModel_t const *model; uint32_t frame, palette; } test_samples[8];
 static uint32_t test_sample_count, test_pose_binds, test_pending_sample = UINT32_MAX;
+static uint32_t test_sample_binds, test_sample_bound; /* calls, and the frame of the last */
 mdxSampleBind_t MDLX_BindPoseSample(mdxPose_t const *pose, uint32_t *palette) {
+    test_sample_binds++, test_sample_bound = pose->frame;
     test_pending_sample = UINT32_MAX;
     FOR_LOOP(i, test_sample_count) {
         if (test_samples[i].model == pose->model && test_samples[i].frame == pose->frame &&

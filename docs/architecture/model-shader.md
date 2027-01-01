@@ -293,6 +293,8 @@ R_RenderView        colour pass reuses the depth pass's poses
   every later pass of the view finds the pose by scene slot and reuses it. A crowd's skeletons are therefore evaluated
   once for both passes; the colour pass's entity time drops by the same amount the depth pass adds. Solid visibility
   (the alpha pass's cull hand-off) still starts with the camera's solid pass.
+  A model with particle emitters binds its pose sample again in the solid pass: particles read the bound pose, and
+  by then the depth pass has bound others.
 - **Server thread.** Everything here runs on the client/render thread and reads only the snapshot already copied
   into `viewDef`; the server thread ([threads](threads.md)) is not involved. LAN guests choose their own mode.
 
@@ -314,7 +316,8 @@ GPU-bound setup (high resolution, a handheld) pays that instead. `R_CPU shadow_m
 Tests: `renderer_view.realtime_shadow_pass_runs_once_per_world_view_only`,
 `renderer_shadow.*` (mode parsing, classic textures only in classic mode, classic shadows over building ground
 textures, the light box and its texel snapping),
-`renderer_shader.shadow_receiver_contract`, `mdx_instance.shadow_pass_writes_the_poses_the_colour_pass_reuses`.
+`renderer_shader.shadow_receiver_contract`, `mdx_instance.shadow_pass_writes_the_poses_the_colour_pass_reuses`,
+`mdx_instance.the_solid_pass_binds_the_pose_its_particles_read`.
 
 ## Descriptor programs and typed state
 
