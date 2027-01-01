@@ -2965,29 +2965,19 @@ bool G_HeroLearnSkill(edict_t *ent, uint32_t abilcode) {
  * cannot drop a living hero below 1 HP).  Non-heroes (no attributes) are a
  * no-op.  Call whenever a hero's str/agi/intel change. */
 void G_RecomputeHeroStats(edict_t *ent) {
-    UnitBalance_t const *balance = ent->data.UnitBalance;
-    int32_t const baseStr = balance->strength;
-    int32_t const baseAgi = balance->agility;
-    int32_t const baseInt = balance->intelligence;
     if (!G_UnitIsHero(ent)) return;
+    UnitBalance_t const *balance = ent->data.UnitBalance;
+    int32_t const baseAgi = balance->agility;
     bool const loaded = game.constants.combatConstantsLoaded;
-    float const hpPerStr = loaded ? game.constants.strHitPointBonus : 25.0f;
-    float const manaPerInt = loaded ? game.constants.intManaBonus : 15.0f;
     float const agiDefenseBonus = loaded ? game.constants.agiDefenseBonus : 0.3f;
     float const agiDefenseBase = loaded ? game.constants.agiDefenseBase : -2.0f;
-    /* WC3 derives hero stats from the base columns (HP, manaN, def) and the
-     * active Misc constants. realHP/realM/realdef are editor previews made
-     * with stock constants, so they are only a fallback for rows without HP. */
+    /* As with life and mana, the editor preview realdef is only a fallback for rows without HP. */
     bool const base_columns = balance->baseHealth > 0;
-    float const hpBase = base_columns ? balance->baseHealth + baseStr * hpPerStr : balance->maxHealth;
-    float const manaBase = base_columns ? balance->baseMana + baseInt * manaPerInt : balance->maxMana;
     float const armorBase = base_columns ? balance->baseArmor + baseAgi * agiDefenseBonus + agiDefenseBase
                                          : balance->armor;
-    /* The base and the strength over it are rounded apart, as 1.29.2 measures: a Paladin at 75% has 488 of 650, and
-     * ten more strength give 188 of 187.5 (676), not 675 of the whole 900. */
-    float const newMaxHP = G_HandicapLife(ent, hpBase) + G_HandicapLife(ent, ((int32_t)ent->unit_state->hero.str - baseStr) * hpPerStr) +
+    float const newMaxHP = G_HeroLifeAtStrength(ent, ent->unit_state->hero.str) +
                            ent->unit_state->permanent_health_bonus + ent->unit_state->temporary_health_bonus;
-    float const newMaxMana = manaBase + ((int32_t)ent->unit_state->hero.intel - baseInt) * manaPerInt +
+    float const newMaxMana = G_HeroManaAtIntelligence(ent, ent->unit_state->hero.intel) +
                              G_UnitUpgradeEffectBonus(ent, ID_UPGRADE_EFFECT_MAX_MANA) +
                              ent->unit_state->temporary_mana_bonus;
     float const newArmor = armorBase + ((int32_t)ent->unit_state->hero.agi - baseAgi) * agiDefenseBonus + S_TinkerRoboArmor(ent);

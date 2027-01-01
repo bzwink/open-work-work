@@ -492,6 +492,38 @@ TEST(wc3_api, gamecache_restore_preserves_hero_progression) {
     T_EQ((int)restored->unit_state->ranks[0].level, 1);
 }
 
+/* NightElf01 suspends Tyrande's XP at its level cap, then stores her; the next map's Hero earns XP again. */
+TEST(wc3_api, gamecache_restored_hero_earns_xp_after_a_level_cap) {
+    T_ASSERT(run_test_jass(
+        "function main takes nothing returns nothing\n"
+        "  local gamecache c = InitGameCache(\"oww-test-hero-cap-memory-only.w3v\")\n"
+        "  local unit h = CreateUnit(Player(0), 'Hpal', 0.0, 0.0, 0.0)\n"
+        "  call SetHeroLevel(h, 2, false)\n"
+        "  call SuspendHeroXP(h, true)\n"
+        "  call BJassAssert(StoreUnit(c, \"NightElf02\", \"Tyrande\", h), \"StoreUnit failed\")\n"
+        "  call BJassAssert(IsSuspendedXP(h), \"StoreUnit resumed the stored hero\")\n"
+        "  set h = RestoreUnit(c, \"NightElf02\", \"Tyrande\", Player(0), 128.0, 64.0, 90.0)\n"
+        "  call BJassAssert(not IsSuspendedXP(h), \"the level cap was carried over\")\n"
+        "  call AddHeroXP(h, 300, false)\n"
+        "  call BJassAssert(GetHeroLevel(h) == 3, \"the restored hero earned no level\")\n"
+        "endfunction\n"));
+}
+
+/* The max-mana native shares a ledger with item bonuses, but a script's change survives without any item. */
+TEST(wc3_api, gamecache_keeps_the_mana_set_by_a_script) {
+    T_ASSERT(run_test_jass(
+        "function main takes nothing returns nothing\n"
+        "  local gamecache c = InitGameCache(\"oww-test-mana-memory-only.w3v\")\n"
+        "  local unit h = CreateUnit(Player(0), 'Hpal', 0.0, 0.0, 0.0)\n"
+        "  call BlzSetUnitMaxMana(h, 777)\n"
+        "  call SetUnitState(h, UNIT_STATE_MANA, 333.0)\n"
+        "  call BJassAssert(StoreUnit(c, \"Next\", \"Hero\", h), \"StoreUnit failed\")\n"
+        "  set h = RestoreUnit(c, \"Next\", \"Hero\", Player(0), 128.0, 64.0, 90.0)\n"
+        "  call BJassAssert(BlzGetUnitMaxMana(h) == 777, \"lost the scripted maximum\")\n"
+        "  call BJassAssert(GetUnitState(h, UNIT_STATE_MANA) == 333.0, \"changed current mana\")\n"
+        "endfunction\n"));
+}
+
 TEST(wc3_api, gamecache_restore_dead_hero_at_quarter_health) {
     edict_t *restored = NULL;
 
