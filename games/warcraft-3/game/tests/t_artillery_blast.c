@@ -2,6 +2,7 @@
 #include "t_utils.h"
 #include "../skills/s_skills.h"
 #include "../units/death_timing.h"
+#include "../units/corpse_decay.h"
 
 /* #2764: 1.29.2 blows up what an artillery weapon kills: the body is gone at once, its Special Art plays and no corpse
  * stays. Only a unit whose Death Type can be raised blows up, never a Hero. The kinds below are the probe's:
@@ -132,6 +133,36 @@ TEST(wc3_artillery_blast, a_unit_that_reincarnates_is_not_blown_up) {
     T_ASSERT(blast_ordinary_death(foot));
     G_SetSLKRows("AbilityData", old);
     free_slk_rows(rows);
+    blast_end();
+}
+
+/* The body was freed in the frame of the kill, before the triggers ran: a map that counts its dead missed it. */
+TEST(wc3_artillery_blast, a_trigger_hears_of_a_blown_up_unit) {
+    blast_begin();
+    T_ASSERT(run_test_jass(
+        "globals\n  integer heard = 0\nendglobals\n"
+        "function Heard takes nothing returns nothing\n"
+        "  call BJassAssert(GetUnitTypeId(GetDyingUnit()) == 'hfoo', \"the dying unit\")\n"
+        "  set heard = heard + 1\nendfunction\n"
+        "function Check takes nothing returns nothing\n"
+        "  call BJassAssert(heard == 1, \"heard \" + I2S(heard))\nendfunction\n"
+        "function main takes nothing returns nothing\n  local trigger t = CreateTrigger()\n"
+        "  call TriggerRegisterPlayerUnitEvent(t, Player(1), EVENT_PLAYER_UNIT_DEATH, null)\n"
+        "  call TriggerAddAction(t, function Heard)\nendfunction\n"));
+    edict_t *gun = blast_unit(BLAST_ID('o','c','a','t'), 0, -600.0f, 500.0f);
+    edict_t *foot = blast_unit(BLAST_ID('h','f','o','o'), 1, 0.0f, BLAST_LIFE);
+    artillery_t const profile = blast_profile(50.0f);
+
+    S_ResolveArtilleryPointHit(gun, foot, &foot->s.origin2, BLAST_HIT, &profile);
+    T_ASSERT(blast_blown_up(foot));
+    FOR_LOOP(i, 3) if (foot->inuse) unit_decay_think(foot); /* the rest of the frame, with time to spare */
+    T_ASSERT(foot->inuse);
+    G_RunEvents();
+    jass_runevents(level.vm);
+    jass_callbyname(level.vm, "Check", false);
+    T_ASSERT(!jass_rterror_pending(level.vm));
+    FOR_LOOP(i, 3) if (foot->inuse) unit_decay_think(foot);
+    T_ASSERT(!foot->inuse);
     blast_end();
 }
 
