@@ -1,5 +1,7 @@
 #include "game_cache.h"
 #include "common/w3_campaign.h"
+#include "skills/s_skills.h"
+#include "units/hero_level.h"
 #include "units/inventory_size.h"
 
 #include <errno.h>
@@ -668,23 +670,42 @@ static void G_GameCacheStoreRanks(gameCacheUnit_t *saved, edict_t const *unit) {
 }
 
 /* The current value keeps its fraction of the maximum, as it does when the item leaves the bag. */
-static void G_GameCacheStripMaximum(edictStat_t *pool, float bonus) {
-    float const max = pool->max_value - bonus;
-    if (bonus == 0.0f || max <= 0.0f) return;
-    pool->value *= max / pool->max_value;
+static void G_GameCacheStripMaximum(edictStat_t *pool, float bonus, float floor) {
+    float const max = MAX(floor, pool->max_value - bonus);
+    if (bonus == 0.0f) return;
+    pool->value = pool->max_value > 0.0f ? pool->value * (max / pool->max_value) : 0.0f;
     pool->max_value = max;
+}
+
+/* Only the abilities RestoreUnit will put back belong here. The temporary mana ledger also holds BlzSetUnitMaxMana,
+ * so subtracting that ledger lost the map's own maximum even when the Hero had no items. */
+static float G_GameCacheItemMana(edict_t const *item) {
+    cstring_t abilities = G_ItemAbilityList(item);
+    float mana = 0.0f;
+    if (!abilities) return 0.0f;
+    PARSE_LIST(abilities, name, parse_segment) {
+        abilityitem_t const entry = S_AbilityItem(FS_SLKKey(name));
+        if (entry.ability && entry.ability->proc == CAbilityMaxManaBonus) mana += S_SpellData(entry.code, 1, 1);
+    }
+    return mana;
 }
 
 /* The items' share stays out of the snapshot: RestoreUnit puts them back in the bag, where they add it again. Fix: it
  * was stored too, so Tyrande's +4 agility from her items grew by 4 with every campaign map. */
-static void G_GameCacheStripItemBonuses(gameCacheUnit_t *saved, unitState_t const *state) {
+static void G_GameCacheStripItemBonuses(gameCacheUnit_t *saved, edict_t const *unit, float mana) {
     doodadHero_t *hero = &saved->hero;
+    float health = unit->unit_state->temporary_health_bonus;
     hero->str = (uint32_t)MAX(0, (int32_t)hero->str - hero->bonus_str);
     hero->agi = (uint32_t)MAX(0, (int32_t)hero->agi - hero->bonus_agi);
     hero->intel = (uint32_t)MAX(0, (int32_t)hero->intel - hero->bonus_intel);
     hero->bonus_str = hero->bonus_agi = hero->bonus_intel = 0;
-    G_GameCacheStripMaximum(&saved->health, state->temporary_health_bonus);
-    G_GameCacheStripMaximum(&saved->mana, state->temporary_mana_bonus);
+    if (G_UnitIsHero(unit)) {
+        doodadHero_t const *worn = &unit->unit_state->hero;
+        health += G_HeroLifeAtStrength(unit, worn->str) - G_HeroLifeAtStrength(unit, hero->str);
+        mana += G_HeroManaAtIntelligence(unit, worn->intel) - G_HeroManaAtIntelligence(unit, hero->intel);
+    }
+    G_GameCacheStripMaximum(&saved->health, health, 1.0f);
+    G_GameCacheStripMaximum(&saved->mana, mana, 0.0f);
 }
 
 bool G_GameCacheStoreUnit(gameCache_t *cache, cstring_t mission, cstring_t key, edict_t const *unit) {
@@ -701,15 +722,17 @@ bool G_GameCacheStoreUnit(gameCache_t *cache, cstring_t mission, cstring_t key, 
     G_GameCacheStoreRanks(saved, unit);
     saved->health = unit->health;
     saved->mana = unit->mana;
-    G_GameCacheStripItemBonuses(saved, unit->unit_state);
+    float mana = 0.0f;
     saved->unit_color = unit->unit_color;
     saved->inv_size = unit->inventory ? unit->inventory->size : 0;
     FOR_LOOP(i, MAX_INVENTORY) {
         edict_t const *item = G_InventoryItem(unit, i);
         if (!item) continue;
+        if (G_InventoryCanUseItems(unit)) mana += G_GameCacheItemMana(item);
         saved->inventory[i].item_id = item->class_id;
         saved->inventory[i].charges = G_GetItem(item)->charges;
     }
+    G_GameCacheStripItemBonuses(saved, unit, mana);
     cache->dirty = true;
     return true;
 }
@@ -763,6 +786,12 @@ edict_t *G_GameCacheRestoreUnit(gameCache_t const *cache, cstring_t mission, cst
     memcpy(unit->unit_state->ranks, saved->abilities, sizeof(saved->abilities));
     S_AuraProviderOwnershipChanged(unit);
     G_RecomputeHeroStats(unit);
+    /* Restoring an attribute item recomputes both pools. Keep the saved differences from the unequipped
+     * Hero in the same fields as BlzSetUnitMaxHP and BlzSetUnitMaxMana so that recomputation retains them. */
+    if (G_UnitIsHero(unit)) {
+        unit->unit_state->permanent_health_bonus += saved->health.max_value - unit->health.max_value;
+        unit->unit_state->temporary_mana_bonus += saved->mana.max_value - unit->mana.max_value;
+    }
     unit->health = saved->health;
     /* RestoreUnit creates a fresh living entity; a cached dead Hero must not
      * remain at zero health or Human09 cannot issue its opening movement. */

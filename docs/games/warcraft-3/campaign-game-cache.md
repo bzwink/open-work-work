@@ -106,7 +106,12 @@ Two things stay behind on purpose:
 
 - **The items' bonuses.** `RestoreUnit()` puts the items back in the bag, where they add their attributes, life and mana
   again, so `StoreUnit()` takes them out of the snapshot. Stored with them, a Hero gained its items' bonuses once more on
-  every map (`t_gamecache_item_bonuses.c`).
+  every map (`t_gamecache_item_bonuses.c`). Strength and intelligence also change the two maxima. The cache strips
+  their share with the same rounding as the live Hero and keeps the current fractions. `BlzSetUnitMaxMana` shares
+  the temporary mana total, so only mana granted by the carried items comes out of that total. Restore records
+  the difference from the unequipped Hero before putting the items back. Otherwise the first attribute item
+  recalculates both maxima and loses the map's changes. `wc3_api.gamecache_keeps_the_mana_set_by_a_script` checks
+  an empty bag. The item test checks two restores with scripted maxima, stacked items and both pickup orders.
 - **Suspended XP.** A campaign map suspends a Hero's XP at the map's level cap, and the next map never resumes it. A
   restored Hero earns XP; the next map sets its own cap (`wc3_api.gamecache_restored_hero_earns_xp_after_a_level_cap`).
 

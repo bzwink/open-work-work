@@ -509,6 +509,21 @@ TEST(wc3_api, gamecache_restored_hero_earns_xp_after_a_level_cap) {
         "endfunction\n"));
 }
 
+/* The max-mana native shares a ledger with item bonuses, but a script's change survives without any item. */
+TEST(wc3_api, gamecache_keeps_the_mana_set_by_a_script) {
+    T_ASSERT(run_test_jass(
+        "function main takes nothing returns nothing\n"
+        "  local gamecache c = InitGameCache(\"oww-test-mana-memory-only.w3v\")\n"
+        "  local unit h = CreateUnit(Player(0), 'Hpal', 0.0, 0.0, 0.0)\n"
+        "  call BlzSetUnitMaxMana(h, 777)\n"
+        "  call SetUnitState(h, UNIT_STATE_MANA, 333.0)\n"
+        "  call BJassAssert(StoreUnit(c, \"Next\", \"Hero\", h), \"StoreUnit failed\")\n"
+        "  set h = RestoreUnit(c, \"Next\", \"Hero\", Player(0), 128.0, 64.0, 90.0)\n"
+        "  call BJassAssert(BlzGetUnitMaxMana(h) == 777, \"lost the scripted maximum\")\n"
+        "  call BJassAssert(GetUnitState(h, UNIT_STATE_MANA) == 333.0, \"changed current mana\")\n"
+        "endfunction\n"));
+}
+
 TEST(wc3_api, gamecache_restore_dead_hero_at_quarter_health) {
     edict_t *restored = NULL;
 
