@@ -8,6 +8,18 @@ TEST(test_registry, registers_in_source_order) {
     T_ASSERT(test_registry_earlier_test_node.next == &test_registry_registers_in_source_order_node);
 }
 
+TEST(compat, strcasestr_finds_the_first_match_without_gnu_extensions) {
+    char const text[] = "abCDEFcd";
+    T_ASSERT(bz_strcasestr(text, "Cd") == text + 2);
+    T_ASSERT(bz_strcasestr(text, "fCD") == text + 5);
+    T_ASSERT(bz_strcasestr(text, "") == text);
+    T_ASSERT(!bz_strcasestr(text, "cdeFg"));
+    T_ASSERT(!bz_strcasestr("", "a"));
+    T_ASSERT(!bz_strncasestr(text, "Cd", 3));
+    T_ASSERT(bz_strncasestr(text, "Cd", 4) == text + 2);
+    T_ASSERT(!bz_strncasestr(text, "a", 0));
+}
+
 TEST(compat, strlcpy_reports_source_length_and_truncates) {
     char destination[4];
 

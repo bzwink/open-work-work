@@ -21,7 +21,8 @@ over. Use the same version on every computer in a multiplayer game because the c
 
 - **Fire and spells can light up a whole battle.** With Enhanced Lighting on, enter `r_glow_lights 1` in the
   console. Watch the light from burning buildings and passing missiles move across the ground and nearby units.
-  Add `r_flicker 1` for flickering firelight. Both start off.
+  Waterfall spray and the wake behind a ship give off no light. Add `r_flicker 1` for flickering firelight.
+  Both settings start off.
 - **Tyrande can keep gaining levels between missions.** Reaching one mission’s level cap used to stop a Hero
   earning experience for the rest of the campaign. Each new mission now uses its own cap. Equipment grants
   its bonuses just once. Heroes keep any extra bonuses they already gained in earlier versions.
