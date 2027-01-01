@@ -74,6 +74,10 @@ row in Options:
 - **Glow** (`r_bloom 100`): what is brighter than 0.7 and strongly coloured spreads through six halved copies. Pale stone
   and snow hardly glow.
 
+`make test-renderer-shadow-pixels` draws a step in the same floor twice, hidden and visible, and checks its shadow
+and an unshaded patch of floor. A red patch checks that bloom reaches its neighbour only when enabled
+(`tests/test_renderer_post_scene.inc`).
+
 With nothing to do the view is blitted as before. The last pass keeps to the view's clip rectangle and the UI is drawn
 after it, so FXAA and sharpening never touch the HUD. `Post: <passes> WxH -> WxH` is logged once per change.
 
