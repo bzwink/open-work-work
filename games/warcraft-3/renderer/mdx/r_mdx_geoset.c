@@ -1,4 +1,5 @@
 #include "r_mdx.h"
+#include "../r_reforged.h"
 #include "../w3m/r_war3map.h"
 #include "renderer/r_emit.h"
 #include "renderer/r_game.h"
@@ -474,6 +475,7 @@ uint32_t MDLX_RemapAnimation(mdxModel_t const *model, uint32_t frame, cstring_t 
     size_t seq_name_len;
 
     if (!seq) return frame;
+    if (model->version == MDX_VERSION_REFORGED) return R_ReforgedCarryFrame(model, seq, frame, str);
     seq_name_len = strlen(seq->name);
     FOR_LOOP(i, model->num_sequences) {
         mdxSequence_t const *other = &model->sequences[i];

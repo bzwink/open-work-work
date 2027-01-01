@@ -1,8 +1,8 @@
 # Reforged Models
 
 Reforged's high-definition models are MDX files of version 1800. The classic ones of 1.29.2 are version 800. The
-renderer reads both. Nothing in the game asks for a Reforged model yet: this is the second part of an optional use of
-Reforged's art, after the [reader for an install](../../architecture/casc-reader.md). No classic model takes any of the
+renderer reads both. The game asks for a Reforged model only with [`fs_reforged 1`](reforged-art.md), through the
+[reader for an install](../../architecture/casc-reader.md). No classic model takes any of the
 paths below.
 
 ## What differs in the file

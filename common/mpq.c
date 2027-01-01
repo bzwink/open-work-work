@@ -1941,6 +1941,16 @@ bool SFileOpenFileFromArchiveMemory(uint8_t *data, uint32_t size, cstring_t file
     return false;
 }
 
+bool SFileOpenMemory(void *data, uint32_t size, handle_t *file)
+{
+    mpqFile_t *mpqfile = data ? calloc(1, sizeof(*mpqfile)) : NULL;
+    if (!mpqfile) return false;
+    mpqfile->owner_memory = data;
+    mpqfile->file_size = size;
+    *file = mpqfile;
+    return true;
+}
+
 bool SFileCloseFile(handle_t file)
 {
     if (file) {
@@ -2274,6 +2284,12 @@ bool SFileReadFile(handle_t file, void *buffer, uint32_t toRead, uint32_t *bytes
     // Limit read to file size
     if (mpqfile->current_pos + toRead > mpqfile->file_size) {
         toRead = mpqfile->file_size - mpqfile->current_pos;
+    }
+    if (!mpqfile->archive) { /* SFileOpenMemory */
+        memcpy(buffer, mpqfile->owner_memory + mpqfile->current_pos, toRead);
+        mpqfile->current_pos += toRead;
+        if (bytesRead) *bytesRead = toRead;
+        return true;
     }
     read = (mpqRead_t){ .file = mpqfile, .mpq = mpqfile->archive,
                         .block = &mpqfile->archive->blocktable[mpqfile->block_index],

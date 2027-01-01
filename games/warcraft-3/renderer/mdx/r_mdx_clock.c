@@ -11,11 +11,13 @@
  */
 #include "r_mdx.h"
 #include "renderer/r_game.h"
+#include "../r_reforged.h"
 
 /* Both samples in one sequence: the frame step between them is forward, across its loop when the newer one is
  * smaller. Samples in two sequences are a change the game made and are drawn as before. Both frames get the one
  * frame shown, so every track reads it and a second render of the same view (a paused scene) stays where it is. */
 void R_AdvanceFrameClocks(viewDef_t *viewdef) {
+    R_RetimeEntities(viewdef);
     FOR_LOOP(i, viewdef->num_entities) {
         renderEntity_t *ent = &viewdef->entities[i];
         mdxModel_t const *mdx = ent->model && ent->model->modeltype == ID_MDLX ? ent->model->mdx : NULL;

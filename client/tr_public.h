@@ -82,6 +82,7 @@ typedef struct {
     uint32_t team;
     uint32_t frame;
     uint32_t oldframe;
+    bool own_frames; /* renderer: both are times of the drawn file and not of the one the game names */
     uint32_t camera_index; /* dedicated model-cinematic scene; zero for ordinary portraits */
     uint32_t flags;
     uint8_t health;        /* compressed 0..255 snapshot health ratio */

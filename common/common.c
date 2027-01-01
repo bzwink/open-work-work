@@ -2,6 +2,7 @@
 #include "online.h"
 
 #include "mpq.h"
+#include "reforged_files.h"
 #include "replay.h"
 #include "sys_lock.h"
 #include "test.h"
@@ -1277,13 +1278,28 @@ static void FS_FindCollectLooseDir(fsFind_t *find, cstring_t root, cstring_t rel
 }
 
 static handle_t FS_OpenNestedLooseFile(cstring_t filename);
+static handle_t FS_OpenFileLayered(cstring_t fileName, bool overlay);
+
+/* A file of Reforged's, asked for by its prefix. A map's own file of that name comes first, as its author meant, and
+ * the classic file stands in for one that Reforged lacks. */
+static handle_t FS_OpenReforgedFile(cstring_t fileName, cstring_t classic, bool overlay) {
+    cstring_t const plain = fileName + sizeof(BZ_REFORGED_PREFIX) - 1;
+    handle_t file;
+    if (overlay && priority_archive && SFileOpenFileEx(priority_archive, plain, SFILE_OPEN_FROM_MPQ, &file)) return file;
+    if (container_archive && SFileOpenFileEx(container_archive, plain, SFILE_OPEN_FROM_MPQ, &file)) return file;
+    if ((file = Reforged_OpenFile(fileName))) return file;
+    if ((file = FS_OpenFileLayered(plain, overlay))) return file;
+    return strcasecmp(plain, classic) ? FS_OpenFileLayered(classic, overlay) : NULL;
+}
 
 /* Search order: the map overlay (unless `overlay` is false), the mounted archives newest first, the map sources, then
  * an archive nested in a loose file. Caller holds fs_lock. */
 static handle_t FS_OpenFileLayered(cstring_t fileName, bool overlay) {
+    PATHSTR classic;
     if (!fileName || !*fileName) {
         return NULL;
     }
+    if (Reforged_ClassicName(fileName, classic, sizeof(classic))) return FS_OpenReforgedFile(fileName, classic, overlay);
     if (overlay && priority_archive) {
         handle_t file;
         if (SFileOpenFileEx(priority_archive, fileName, SFILE_OPEN_FROM_MPQ, &file))

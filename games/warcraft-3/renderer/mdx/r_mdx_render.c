@@ -366,6 +366,7 @@ bool MDLX_SetEntityAnimationFrame(model_t const *model, cstring_t anim, renderEn
     if (anim_time == 0) anim_time = SDL_GetTicks();
     entity->frame = R_UISequenceFrame(seq, anim, anim_time);
     entity->oldframe = entity->frame;
+    entity->own_frames = true;
     return true;
 }
 

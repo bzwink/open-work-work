@@ -163,6 +163,7 @@ typedef enum {
     OPTC_UPSCALING,
     OPTC_LIGHTING,
     OPTC_WATER,
+    OPTC_REFORGED,
     OPTC_ANTI_ALIASING,
     /* Sound */
     OPTC_MASTER_VOLUME,
@@ -226,6 +227,8 @@ static optionsControl_t const options_controls[OPTC_COUNT] = {
     [OPTC_UPSCALING] = { "r_upscale", OPT_CHECK, 0, "FSR 1 Upscaling (below 100%)" }, /* of Render Scale, the row above */
     [OPTC_LIGHTING] = { "r_lighting", OPT_CHECK, 0, "Enhanced Lighting" }, /* the renderer's lightingMode_t */
     [OPTC_WATER] = { "r_water", OPT_CHECK, 0, "Enhanced Water" }, /* the renderer's waterMode_t */
+    /* common/reforged_files.c: units and buildings of the player's own Reforged install */
+    [OPTC_REFORGED] = { "fs_reforged", OPT_CHECK, 0, "Reforged Graphics (after a restart)" },
     [OPTC_ANTI_ALIASING] = { "r_fxaa", OPT_CHECK, 0, "Anti-aliasing (FXAA)" },
 
     [OPTC_MASTER_VOLUME] = { "s_mastervolume", OPT_VOLUME, 1, "Master:" },
