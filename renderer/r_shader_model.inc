@@ -1,4 +1,6 @@
-/* r_shader_model.inc - the program of skinned models; part of r_shader.c, which had outgrown one file. */
+/* r_shader_model.inc - the program of skinned models; part of r_shader.c, which had outgrown one file. Included twice:
+ * with MODEL_MAPS 1 for the layers that have maps of their own (modelState_t.materialMaps), with 0 for all others,
+ * whose every pixel would pay for the maps otherwise. */
 /* --- model: shared skinned shader for MDX, compiled twice -----------------
  * (normal + BZ_USE_INSTANCING).  USE_FOGOFWAR/BZ_USE_MSAA are
  * injected as GLSL defines from the matching C preprocessor macros. The
@@ -7,8 +9,13 @@
  * and a 16 KB uniform block holds one footman's palette, not a crowd's. That
  * is why bones have two representations; see docs/architecture/model-shader.md. */
 #define SHADER_TYPE modelState_t
+#if MODEL_MAPS
+const shader_desc_t sd_model_maps = {
+    .Name = "model with maps",
+#else
 const shader_desc_t sd_model = {
     .Name = "model",
+#endif
     .Uniforms = {
         UNIFORM(bones, UT_FLOAT_MAT4, PRECISION_HIGH, BZ_BONE_PALETTE_MAX, boneCount),
         UNIFORM(viewProjection,            UT_FLOAT_MAT4, PRECISION_HIGH),
@@ -36,13 +43,14 @@ const shader_desc_t sd_model = {
         /* Instanced variant only: float32 matrices need a highp sampler on GLES (the prologue's default is lowp). */
         UNIFORM(instances,                 UT_SAMPLER_2D, PRECISION_HIGH),
         UNIFORM(localShadows,              UT_SAMPLER_2D, PRECISION_HIGH),
+#if MODEL_MAPS
         UNIFORM(orm,                       UT_SAMPLER_2D, PRECISION_LOW),
         UNIFORM(normals,                   UT_SAMPLER_2D, PRECISION_LOW),
         UNIFORM(emissiveMap,               UT_SAMPLER_2D, PRECISION_LOW),
         UNIFORM(team,                      UT_SAMPLER_2D, PRECISION_LOW),
-        UNIFORM(materialMaps,              UT_BOOL,       PRECISION_LOW),
         UNIFORM(emissive,                  UT_FLOAT,      PRECISION_LOW),
         UNIFORM(occlusion,                 UT_FLOAT,      PRECISION_LOW),
+#endif
         UNIFORM(instanceBase,              UT_INT,        PRECISION_HIGH),
         BZ_SCENE_UNIFORMS,
     },
@@ -194,18 +202,24 @@ const shader_desc_t sd_model = {
         BZ_FOW_TERRAIN_GLSL
         BZ_ENHANCED_FOG_GLSL
         BZ_SHADOW_GLSL
+#if MODEL_MAPS
         BZ_MAP_OCCLUSION_GLSL
         BZ_MATERIAL_MAPS_GLSL
+#endif
         "#ifndef BZ_CLASSIC_ONLY\n"
         BZ_ENHANCED_LIGHT_GLSL
+#if MODEL_MAPS
         BZ_ENHANCED_SURFACE_GLSL(BZ_MODEL_LIGHT_MAX)
+#endif
         "#endif\n"
         "vec4 frag() {\n"
         "  vec2 uv = (u_uvMatrix * vec3(v_texcoord, 1.0)).xy;\n"
         "  vec4 col = texture(u_texture, uv);\n"
         "  col *= u_geosetColor;\n"
         "  col *= v_color;\n"
-        "  if (u_materialMaps) col.rgb *= map_tint(uv);\n"
+#if MODEL_MAPS
+        "  col.rgb *= map_tint(uv);\n"
+#endif
         "#ifdef BZ_CLASSIC_ONLY\n"
         "  if (!u_unshaded) col.rgb *= min(v_lighting, vec3(1.0));\n"
         "#else\n"
@@ -218,20 +232,22 @@ const shader_desc_t sd_model = {
         "    float visible = u_shadowMode == SHADOW_RECEIVE ? shadow_visibility(u_shadowmap, v_shadow) : 1.0;\n"
         "    if (u_lightMode == LIGHTING_ENHANCED) {\n"
         "      vec3 n = normalize(v_normal), view = normalize(v_worldPos - u_eye), toSun, sunColor;\n"
+#if MODEL_MAPS
+        "      col.rgb = enh_mapped_color(col.rgb, n, v_worldPos, view, uv, visible);\n"
+#else
+        "      vec3 bump = enh_relief(n, v_worldPos, enh_height(texture(u_texture, uv, ENH_RELIEF_BIAS)), 1.0);\n"
         "      enh_key(toSun, sunColor);\n"
-        "      if (u_materialMaps) {\n"
-        "        col.rgb = enh_mapped_color(col.rgb, n, v_worldPos, view, uv, visible);\n"
-        "      } else {\n"
-        "        vec3 bump = enh_relief(n, v_worldPos, enh_height(texture(u_texture, uv, ENH_RELIEF_BIAS)), 1.0);\n"
-        "        vec3 light = enh_lighting(bump, v_worldPos, visible);\n"
-        "        col.rgb = enh_material(col.rgb, n, view, toSun, sunColor, light, visible);\n"
-        "      }\n"
+        "      vec3 light = enh_lighting(bump, v_worldPos, visible);\n"
+        "      col.rgb = enh_material(col.rgb, n, view, toSun, sunColor, light, visible);\n"
+#endif
         "    } else {\n"
         "      col.rgb *= min(v_lighting - v_shadowlight * (1.0 - visible), vec3(1.0));\n"
         "    }\n"
         "  }\n"
         "#endif\n"
-        "  if (u_materialMaps) col.rgb += map_glow(uv);\n"
+#if MODEL_MAPS
+        "  col.rgb += map_glow(uv);\n"
+#endif
         "#ifdef USE_FOGOFWAR\n"
         "  float fog = get_fogofwar();\n"
         "  if (fog <= 0.0 && (u_fogMask == 1 || u_fogMask == 3)) discard;\n"

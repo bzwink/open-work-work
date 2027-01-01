@@ -26,7 +26,8 @@ ripples of 89 waters are such slots, a Fountain of Health's pool among them.
 ## How a layer is lit
 
 `ORM` holds occlusion, roughness, metal and the share of team colour in its four channels. The layer's maps are bound to
-texture units 7 to 10 (`MDLX_BindLayerMaps`), and `u_materialMaps` turns them on for that layer alone.
+texture units 7 to 10 (`MDLX_BindLayerMaps`), and that layer alone is drawn by a
+[program of its own](../../architecture/model-shader.md#layers-with-maps-of-their-own).
 
 - In every lighting: team colour, occlusion and the emissive map.
 - With `r_lighting 1` also the normal map, roughness and metal, for the sun and for fires (`r_enhanced_surface.h`).

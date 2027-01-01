@@ -442,7 +442,12 @@ const shader_desc_t sd_default = {
 #undef SHADER_TYPE
 
 
+#define MODEL_MAPS 0
 #include "renderer/r_shader_model.inc"
+#undef MODEL_MAPS
+#define MODEL_MAPS 1
+#include "renderer/r_shader_model.inc"
+#undef MODEL_MAPS
 
 /* Compile-time GLSL defines derived from C build macros; prepended to every
    built-in program.  Extra per-variant defines (e.g. BZ_USE_INSTANCING) are
@@ -559,6 +564,7 @@ static shaderProg_t model_shader_classic;
 static shaderProg_t instanced_shader_classic;
 
 #include "renderer/r_shader_fires.inc"
+#include "renderer/r_shader_maps.inc"
 
 static shaderProg_t *R_SelectClassicShader(shaderProg_t *prog, void const *state) {
     if (prog == &tr.shader_default.prog) {
@@ -600,6 +606,11 @@ static shaderProg_t *R_SelectClassicShader(shaderProg_t *prog, void const *state
 }
 
 void R_UploadShader(shaderProg_t *prog, void const *state) {
+    shaderProg_t *maps = R_SelectMapsShader(prog, state);
+    if (maps) {
+        if (!gs_apply(maps, state)) Sys_Exit(EXIT_FAILURE);
+        return;
+    }
     shaderProg_t *classic = R_SelectClassicShader(prog, state);
     if (classic) {
         if (!gs_apply(classic, state)) Sys_Exit(EXIT_FAILURE);
@@ -696,6 +707,7 @@ void R_ShutdownModelShader(void) {
     R_DeleteShader(&instanced_shader_classic);
     R_DeleteShader(&model_shader_fires);
     R_DeleteShader(&instanced_shader_fires);
+    FOR_LOOP(i, 2) FOR_LOOP(kind, MAPS_KINDS) R_DeleteShader(&maps_shaders[i][kind]);
     model_shader_loaded = instanced_shader_loaded = false;
 }
 
