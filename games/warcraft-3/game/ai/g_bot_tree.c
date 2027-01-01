@@ -122,7 +122,8 @@ static bool tree_yields(edict_t const *tree) {
 edict_t *G_BotOpenTree(edict_t *unit, edict_t *tree) {
     edict_t *own = unit->orders ? unit->orders->resource_goal : NULL, *best = NULL;
     float least = 0;
-    if (!tree || !G_UnitHasFlag(tree, UNIT_FLAG_INVULNERABLE)) return tree;
+    /* A Wisp gathers without cutting a tree or returning to a drop-off. Redirecting it left it idle. */
+    if (!tree || !G_UnitHasFlag(tree, UNIT_FLAG_INVULNERABLE) || S_WispHarvestCanLumber(unit)) return tree;
     if (G_BotHarvesting(unit, RETURN_RESOURCE_LUMBER) && tree_yields(own)) return own;
     FILTER_EDICTS(drop, S_CanReturnResourceAt(unit, drop, RETURN_RESOURCE_LUMBER))
         FILTER_EDICTS(ent, tree_yields(ent)) {

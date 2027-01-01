@@ -268,8 +268,10 @@ from JASS when checking the trip from each tree.
 Night Elf 3 makes every tree round the Undead base invulnerable and orders three Ghouls to the trees that hide Furion,
 with a Graveyard beside them. The first wood pass sent two of them to listed trees that never fell, and "Trees Remaining"
 stayed at 99. When the listed tree is invulnerable, `G_BotOpenTree` (`ai/g_bot_tree.c`) lets a worker that harvests a tree
-that can fall go on there. Any other gets the tree nearest a lumber drop-off, two workers to a tree. How 1.29.2 passes
-such trees over was not measured. Tests are in `t_ai_protected_wood.c`.
+that can fall go on there. Other woodcutters get the tree nearest a lumber drop-off, two workers to a tree.
+Wisps gather without felling the tree and need no drop-off, so they keep the protected tree
+(`wc3_ai_released_units.a_wisp_can_harvest_a_protected_tree`). The woodcutter tests are in `t_ai_protected_wood.c`.
+How 1.29.2 passes such trees over remains unmeasured.
 
 ### Which worker a pass sends
 
