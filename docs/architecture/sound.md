@@ -260,6 +260,11 @@ of the nearest rectangle's edge, pan toward the nearest region when 3D (`L-R = +
 dx = `-1200`), stay centered with no distance attenuation for non-`WANT3D` weather sounds (`AmbientSoundRain` at
 `-53.1 dBFS`), and fade out over ~1.0 s when leaving cutoff, unregistering, or disabling weather.
 
+A sound that neither loops nor is 3D is not registered, and a position counts only on a 3D sound, as `common.j` says.
+`NightElf06Interlude` gives Furion's first line both a position and a region. It was out of earshot when he spoke,
+then repeated. A unit attachment also leaves a 2D line centered and keeps its volume
+(`wc3_api.a_unit_attachment_does_not_position_a_2d_line`).
+
 Each distinct active sound index owns one model-less carrier edict. `G_RunStackedAmbientSounds` advances every viewing
 machine's fade envelope once per server frame; `G_CustomizeStackedAmbient` writes each viewer's `sound`, `sound_damp`,
 `origin2`, and `EF_SOUND_EVERYWHERE` flag read-only during snapshot customization, reusing the existing snapshot loop

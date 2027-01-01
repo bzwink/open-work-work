@@ -369,4 +369,36 @@ TEST(wc3_stacked_ambient_sound, global_stacked_sound_and_custom_cutoff) {
     ss_done(&fix);
 }
 
+/* NightElf06Interlude gives a line of speech a place on the map and registers it there. */
+TEST(wc3_stacked_ambient_sound, a_line_of_speech_is_no_ambience_and_has_no_place) {
+    static cstring_t const script =
+        "globals\n"
+        "  sound line = null\n"
+        "endglobals\n"
+        "function main takes nothing returns nothing\n"
+        "  set line = CreateSound(\"Sound\\\\Ambient\\\\WindLoopStereo.wav\", false, false, false, 10, 10, \"\")\n"
+        "  call SetSoundPosition(line, 4576.0, 4496.0, 520.6)\n"
+        "  call RegisterStackedSound(line, true, 64.0, 992.0)\n"
+        "endfunction\n";
+    stackedFix_t fix;
+    entityState_t state;
+    uint32_t matches = 0;
+    jassSoundPlayback_t playback;
+    gsound_t line = { .volume = 1.0f, .attached_entity = -1 };
+
+    ss_setup(&fix, script);
+    T_ASSERT(fix.ok);
+    ss_set_camera(0, 4576.0f, 4496.0f);
+    ss_step(16);
+    T_ASSERT(!ss_viewer_state(0, SS_WIND, &state, &matches));
+    ss_done(&fix);
+
+    G_JassSoundSetPosition(&line, &MAKE(vec3_t, 4576.0f, 4496.0f, 520.6f));
+    G_JassSoundPlayback(&line, &playback);
+    T_ASSERT(!playback.positioned);
+    line.is3D = true;
+    G_JassSoundPlayback(&line, &playback);
+    T_ASSERT(playback.positioned);
+}
+
 #endif

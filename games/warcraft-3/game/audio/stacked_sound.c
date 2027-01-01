@@ -163,8 +163,11 @@ void G_ResetStackedAmbientSounds(void) {
     G_FreeWeatherSoundRows();
 }
 
+/* A region repeats its sound, so a single 2D sound is no ambience. The campaigns register one, Furion's first line in
+ * NightElf06Interlude, and it repeated under the others' lines. */
 void G_RegisterStackedSound(gsound_t *sound, bool by_position, float width, float height) {
-    if (!sound || (!sound->fileName[0] && !sound->creationLabel[0])) return;
+    if (!sound || (!sound->fileName[0] && !sound->creationLabel[0]) ||
+        (!sound->looping && !sound->is3D)) return;
     if (!isfinite(width) || !isfinite(height)) return;
     int index = sound->soundIndex;
     if (index <= 0 || index >= MAX_SOUNDS) {
