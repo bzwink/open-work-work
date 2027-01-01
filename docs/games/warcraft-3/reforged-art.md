@@ -134,7 +134,7 @@ A native the engine lacks ends the script thread that called it. These are in
 | `SaveGameCheckpoint` | Saves the game |
 | `BlzCameraSetupApplyForceDurationSmooth` | Moves the camera in the given time with the usual easing |
 | `CreateMinimapIcon`, `-OnUnit`, `-AtLoc` | A ping of 5 seconds, no lasting icon |
-| Sounds and music | Reforged's recordings are Ogg Vorbis or FLAC, so the classic one of the name plays; a line that only Reforged has is silent |
+| Sounds and music | Ogg Vorbis or FLAC: read on macOS (`S_SystemDecode`); elsewhere, and for all music, the classic recording plays |
 | `BlzCreateDestructable…WithSkinPitchRoll…` | Without tilt, colour and skin |
 | `SetSoundFacialAnimation…`, `CameraSetDepthOfFieldScale`, `CameraSetFocalDistance`, `BlzShowUnitTeamGlow`, command button effects and events | Nothing, said once in the log |
 
