@@ -28,3 +28,33 @@ TEST(mdx_instance, a_boundary_models_draw_record_carries_its_weight) {
     MDLX_InstanceEnd();
     MDLX_InstanceShutdown();
 }
+
+/* Particles leave by the nodes of the pose bound last. With real-time shadows an instance's pose is bound in the shadow
+ * pass, and the solid pass reused only its texels: a fire's flames then flew along the nodes of whichever model had
+ * been posed last. Its own pose is bound again there, and only for a model with emitters. */
+TEST(mdx_instance, the_solid_pass_binds_the_pose_its_particles_read) {
+    static testCrowdModel_t t;
+    static renderEntity_t entities[2];
+    static mdxParticleEmitter_t emitter;
+    ri.MemAlloc = test_mem_alloc; ri.MemFree = test_mem_free;
+    FOR_LOOP(burning, 2) {
+        test_crowd_model(&t);
+        t.model.emitters = burning ? &emitter : NULL;
+        FOR_LOOP(i, 2)
+            entities[i] = (renderEntity_t){ .model = &t.handle, .frame = 500 + i, .oldframe = 500 + i };
+        tr.viewDef = (viewDef_t){ .entities = entities, .num_entities = 2, .time = 1000 };
+        MDLX_InstanceBegin();
+        inst.max_rows = 4; /* GL is mocked: no GL_MAX_TEXTURE_SIZE */
+        MDLX_InstanceBegin();
+        tr.render_phase = RENDER_PHASE_LIGHTS;
+        FOR_LOOP(i, 2) T_ASSERT(test_crowd_submit(&entities[i], &t.model));
+        uint32_t const binds = test_sample_binds;
+        tr.render_phase = RENDER_PHASE_SOLID;
+        T_ASSERT(test_crowd_submit(&entities[0], &t.model));
+        T_EQ(test_sample_binds - binds, burning);
+        if (burning) T_EQ(test_sample_bound, 500);
+        MDLX_InstanceFlush();
+        MDLX_InstanceEnd();
+        MDLX_InstanceShutdown();
+    }
+}
