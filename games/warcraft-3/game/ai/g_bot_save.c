@@ -90,14 +90,17 @@ static bool bot_enemies(botSave_t *io, botEnemies_t *enemies) {
     return bot_unit(io, &enemies->base) && bot_unit(io, &enemies->mega) && enemies->next <= ARRAY_COUNT(enemies->left);
 }
 
-static bool bot_homing(botSave_t *io, botHoming_t *list, uint32_t count) {
+static bool bot_homing(botSave_t *io, botHoming_t *list, uint32_t count, bool released) {
     FOR_LOOP(i, count) {
         botHoming_t *entry = list + i;
-        if (!bot_ref(io, &entry->unit) || !bot_ref(io, &entry->foe)) return false;
+        if (!bot_ref(io, &entry->unit) || !entry->unit || !bot_ref(io, &entry->foe)) return false;
         BOT_FIELD(entry->spawn_time);
         BOT_FIELD(entry->idle_order);
         BOT_FIELD(entry->state);
-        if ((uint32_t)entry->state > BOT_HOMING_LED) return false;
+        /* Only released units carry a target player in place of an idle order. */
+        if (entry->state == BOT_HOMING_SENT) {
+            if (!released || entry->victim < -1 || entry->victim >= MAX_PLAYERS) return false;
+        } else if ((uint32_t)entry->state > BOT_HOMING_LED) return false;
         BOT_FIELD(entry->foe_born);
         BOT_FIELD(entry->foe_at);
         BOT_FIELD(entry->own_point);
@@ -132,13 +135,13 @@ static bool bot_lists(botSave_t *io, bot_t *bot) {
         }
     }
     BOT_ARRAY(bot->homing);
-    if (!bot_homing(io, bot->homing, ARRAY_COUNT(bot->homing))) return false;
+    if (!bot_homing(io, bot->homing, ARRAY_COUNT(bot->homing), false)) return false;
     /* Without a running script these are transient assignments, cleared on every map load. */
     if (!bot->vm) return true;
     BOT_ARRAY(bot->removed_guards);
     BOT_ARRAY(bot->gatherers);
-    return bot_homing(io, bot->removed_guards, ARRAY_COUNT(bot->removed_guards)) &&
-           bot_homing(io, bot->gatherers, ARRAY_COUNT(bot->gatherers));
+    return bot_homing(io, bot->removed_guards, ARRAY_COUNT(bot->removed_guards), true) &&
+           bot_homing(io, bot->gatherers, ARRAY_COUNT(bot->gatherers), false);
 }
 
 static bool bot_policy(botSave_t *io, bot_t *bot) {

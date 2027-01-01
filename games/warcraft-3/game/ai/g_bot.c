@@ -1036,76 +1036,21 @@ void G_BotShiftTownSpot(player_t *player, float x, float y) {
  * items, waypoints, corpses, or the attackers themselves. A negative target
  * suicides against any hostile owner; otherwise only the named player's
  * forces qualify. */
-typedef struct {
-    edict_t **entities;
-    uint32_t count, capacity;
-} botAssaultTargets_t;
-
 /* How G_BotSuicideWave launches the attack captain; set by the SuicidePlayer and SuicidePlayerUnits natives. */
 enum {
     BOT_SUICIDE_FULL = 1 << 0, /* hold the wave until the roster has its requested size */
     BOT_SUICIDE_UNITS = 1 << 1, /* send it at the target player's units only */
 };
 
-/* A single SuicideUnit batch issues several orders synchronously. Target
- * ownership, hostility and viewer visibility do not change between those
- * orders, so evaluate the expensive player-local visibility predicate once
- * per possible enemy and reuse the resulting ordered list for each attacker. */
-static void G_BotCollectAssaultTargets(player_t *player, int32_t target,
-                                      botAssaultTargets_t *targets) {
-    if (!player || !targets) return;
-    targets->count = 0;
-    if (!targets->entities) return;
-    FILTER_EDICTS(ent, ent->inuse && !(ent->svflags & (SVF_DEADMONSTER | SVF_NOCLIENT)) &&
+static edict_t *G_BotAssaultTarget(player_t *player, edict_t *self, int32_t target) {
+    edict_t *best = NULL;
+    float best_dist = 0;
+    if (!player || !G_BotUnitAlive(self)) return NULL;
+    FILTER_EDICTS(ent, ent != self && ent->inuse && !(ent->svflags & (SVF_DEADMONSTER | SVF_NOCLIENT)) &&
         ent->health.value > 0 && ((ent->svflags & SVF_MONSTER) || G_UnitIsStructure(ent)) &&
         (target >= 0 ? ent->s.player == (uint32_t)target : G_BotIsHostile(player, ent)) &&
         !S_UnitIsHiddenFromPlayer(ent, PLAYER_NUM(player))) {
-        if (targets->count == targets->capacity) {
-            uint32_t const capacity = MIN(globals.num_edicts, MAX(64u, targets->capacity * 2u));
-            edict_t **entities = gi.MemAlloc ? gi.MemAlloc(capacity * sizeof(*entities)) : NULL;
-            if (!entities) {
-                if (gi.MemFree) gi.MemFree(targets->entities);
-                targets->entities = NULL;
-                targets->count = targets->capacity = 0;
-                return;
-            }
-            if (targets->count) memcpy(entities, targets->entities, targets->count * sizeof(*entities));
-            if (gi.MemFree) gi.MemFree(targets->entities);
-            targets->entities = entities;
-            targets->capacity = capacity;
-        }
-        targets->entities[targets->count++] = ent;
-    }
-}
-
-static void G_BotAssaultTargetsInit(botAssaultTargets_t *targets) {
-    uint32_t const capacity = MIN(globals.num_edicts, 64u);
-    if (!targets || !capacity || !gi.MemAlloc) return;
-    targets->entities = gi.MemAlloc(capacity * sizeof(*targets->entities));
-    if (targets->entities) targets->capacity = capacity;
-}
-
-static edict_t *G_BotAssaultTarget(player_t *player, edict_t *self, int32_t target,
-                                   botAssaultTargets_t const *targets) {
-    edict_t *best = NULL;
-    float best_dist = 0;
-    if (!G_BotUnitAlive(self) || !targets) return NULL;
-    if (!targets->entities) {
-        if (!player) return NULL;
-        FILTER_EDICTS(ent, ent != self && ent->inuse && !(ent->svflags & (SVF_DEADMONSTER | SVF_NOCLIENT)) &&
-            ent->health.value > 0 && ((ent->svflags & SVF_MONSTER) || G_UnitIsStructure(ent)) &&
-            (target >= 0 ? ent->s.player == (uint32_t)target : G_BotIsHostile(player, ent)) &&
-            !S_UnitIsHiddenFromPlayer(ent, PLAYER_NUM(player))) {
-            float dist = Vector2_distance(&self->s.origin2, &ent->s.origin2);
-            if (!best || dist < best_dist) { best = ent; best_dist = dist; }
-        }
-        return best;
-    }
-    FOR_LOOP(i, targets->count) {
-        edict_t *ent = targets->entities[i];
-        float dist;
-        if (ent == self) continue;
-        dist = Vector2_distance(&self->s.origin2, &ent->s.origin2);
+        float dist = Vector2_distance(&self->s.origin2, &ent->s.origin2);
         if (!best || dist < best_dist) { best = ent; best_dist = dist; }
     }
     return best;
@@ -1113,10 +1058,9 @@ static edict_t *G_BotAssaultTarget(player_t *player, edict_t *self, int32_t targ
 
 /* Send one assault member at the enemy, falling back to an attack-move toward
  * the staged point so waves keep moving when no target is visible yet. */
-static void G_BotOrderAssaultMember(bot_t *bot, edict_t *unit, int32_t target,
-                                    botAssaultTargets_t const *targets) {
+static void G_BotOrderAssaultMember(bot_t *bot, edict_t *unit, int32_t target) {
     if (!bot || !unit) return;
-    edict_t *enemy = G_BotAssaultTarget(bot->player, unit, target, targets);
+    edict_t *enemy = G_BotAssaultTarget(bot->player, unit, target);
 #ifdef WC3_TRACE_AI
     botTraceAssaultMove_t *trace = unit && unit->s.number < MAX_ENTITIES ? bot_trace_assault_moves + unit->s.number : NULL;
 #endif
@@ -1216,31 +1160,38 @@ static void G_BotTraceAssaultMovement(bot_t *bot) {
 }
 #endif
 
-/* SuicideUnit/SuicideUnitEx share one backend: fill the assault roster through
- * the ordinary AddAssault path, then send the requested type at the enemy.
- * Retail common.ai declares both natives void; the boolean reports roster
- * acceptance for tests, mirroring AddAssault. */
+/* SuicideUnit and SuicideUnitEx: `qty` units of the type leave for the enemy, one after the other, and are the script's no
+ * more (G_BotSendToDie). False when there were fewer. */
 bool G_BotSuicideUnits(player_t *player, int32_t qty, uint32_t class_id, int32_t target) {
     bot_t *bot = player ? G_BotState(PLAYER_NUM(player)) : NULL;
-    botAssaultTargets_t assault_targets = {0};
-    bool accepted;
+    int32_t sent = 0;
     if (!bot || qty <= 0 || !class_id) return qty <= 0;
+    /* A bad player id must not release units that can never find their target. */
+    if (target >= MAX_PLAYERS) return false;
+    if (target < 0) target = -1;
     if (bot->captains[BOT_CAPTAIN_ATTACK].state == BOT_CAPTAIN_RETREATING) return false;
-    accepted = G_BotAddAssault(player, qty, class_id);
-    bool has_matching_unit = false;
-    FOR_EACH_ARRAY(edict_t *, member, bot->captains[BOT_CAPTAIN_ATTACK].units)
-        if (G_BotUnitAlive(*member) && (*member)->class_id == class_id) { has_matching_unit = true; break; }
-    if (has_matching_unit) {
-        G_BotAssaultTargetsInit(&assault_targets);
-        if (assault_targets.entities) G_BotCollectAssaultTargets(player, target, &assault_targets);
+    for (edict_t *unit; sent < qty && (unit = G_BotAssaultPick(bot, class_id)); sent++) {
+        G_BotSendToDie(unit, target);
+        G_BotOrderAssaultMember(bot, unit, target);
     }
-    FOR_EACH_ARRAY(edict_t *, member, bot->captains[BOT_CAPTAIN_ATTACK].units) {
-        edict_t *unit = *member;
-        if (G_BotUnitAlive(unit) && unit->class_id == class_id)
-            G_BotOrderAssaultMember(bot, unit, target, &assault_targets);
+    return sent == qty;
+}
+
+/* Once a second whoever was sent to die and has nothing to do goes for the next enemy: the scripts send a unit once. The
+ * dead are forgotten, so a Hero that comes back is his computer's again. */
+static void G_BotSentGoOn(bot_t *bot) {
+    uint32_t kept = 0;
+    if (level.time % 1000 >= FRAMETIME) return;
+    FOR_EACH_ARRAY(botHoming_t, it, bot->removed_guards) {
+        edict_t *unit = it->unit;
+        if (it->state == BOT_HOMING_SENT) {
+            if (unit->spawn_time != it->spawn_time || unit->s.player != PLAYER_NUM(bot->player) || !G_BotUnitAlive(unit)) continue;
+            bool const strikes = unit->currentmove && unit->currentmove->proc == CAbilityAttack;
+            if (!strikes && !G_GetCurrentOrderId(unit) && !unit_affectingcombat(unit)) G_BotOrderAssaultMember(bot, unit, it->victim);
+        }
+        bot->removed_guards[kept++] = *it;
     }
-    if (assault_targets.entities && gi.MemFree) gi.MemFree(assault_targets.entities);
-    return accepted;
+    ARRAY_COUNT(bot->removed_guards) = kept;
 }
 
 /* SuicidePlayer launches the formed assault captain at the named player and
@@ -1700,6 +1651,7 @@ void G_BotRunFrame(void) {
         G_BotEnemyTick(bot);
         G_BotApplyRepairPolicy(bot);
         G_BotCaptainWalk(bot);
+        G_BotSentGoOn(bot);
         if (!G_BotStep(player)) continue;
         G_BotPickupTick(bot);
         G_BotShopsTick(bot);

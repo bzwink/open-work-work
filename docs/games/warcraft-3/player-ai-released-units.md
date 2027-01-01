@@ -77,6 +77,7 @@ scenes whose paused unit stood out of range.
 
 - `G_BotGuardRemoved` (`ai/g_bot_home.c`) reads `bot->removed_guards`, the released units. `G_BotRemoveHome` adds any
   living unit of a computer that is no building, `G_BotRecycleHome` removes it. The list is saved with a running AI.
+  `SuicideUnit` adds the units it sends, as `BOT_HOMING_SENT` ([why](player-ai-campaign-natives.md#suicideunit-and-suicideunitex)).
 - `G_BotWorkerBusy`: the harvest passes and the builder search (`G_BotBuilder`) leave the unit to the script.
 - `G_BotUnitFree`: neither released nor a captain's. The guard posts take only these, and Heroes from the
   [army at home](player-ai-home-army.md). `AddDefenders` takes any that no captain has, `AddAssault` those at home too.

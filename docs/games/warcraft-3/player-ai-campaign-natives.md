@@ -53,6 +53,29 @@ the group attack-moves to the staged point, as `SuicidePlayer`'s does when nothi
 `SuicidePlayer`'s: false while the captain is empty, or short with `check_full`. A retreating group turns round
 ([measured](player-ai-captain-walk.md#what-its-natives-change)).
 
+### SuicideUnit and SuicideUnitEx
+
+`SuicideUnit(qty, unitid)` sends units at any enemy, `SuicideUnitEx(qty, unitid, playerid)` at one player. 27 shipped
+scripts reach them, most through `SuicideUnits`, an endless loop for a mission's last assault. `n07_rainbow.ai` (NightElf07)
+sends whole waves with them and calls `InitAssaultGroup` and `SetCaptainHome` for the next wave in the same second.
+
+- A sent unit [is released](player-ai-released-units.md#in-the-engine): it leaves the attack captain, and neither he nor
+  `AddAssault` takes it back. `common.ai` expects that, as its `PrepTime` and `BuildAttackers` add `IgnoredUnits` to the
+  number they want.
+- The units go one by one, the captain's own first, then free ones as `AddAssault` takes them (`G_BotAssaultPick`).
+- Once a second a sent unit with nothing to do goes for the next enemy (`G_BotSentGoOn`), as the scripts send it once.
+
+Ours left them with the captain, who called them home for the next wave. NightElf07's first three waves turned round and
+attacked together. On Normal, with nobody playing:
+
+| | The script asks for | Before | Now |
+|---|---|---|---|
+| Wave 1, at 198 s | 10 | called home | 10 |
+| Wave 2, at 274 s | 13 | called home | 13 |
+| Wave 3, at 350 s | 9 | 22, with the first two | 9 |
+
+The release is read from the scripts, not measured in 1.29.2. Tests: `t_suicide_units.c`.
+
 ### AttackMoveXY
 
 `u08x02.ai` calls `AttackMoveXY(town_x[slot]+dx, town_y[slot]+dy)`, sleeps five seconds, then waits in

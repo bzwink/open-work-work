@@ -350,7 +350,8 @@ static uint32_t const save_magic = MAKEFOURCC('W', '3', 'S', 'V');
 /* Browser version 215 has the buildings each player remembers in the fog (native 355). */
 /* Browser version 216 writes a long record without its zeros (native 356). */
 /* Browser version 218 saves stacked ambient sound regions and gsound_t.distance_cutoff (native 358). */
-static uint32_t const save_version = 218;
+/* Browser version 219 remembers which player a released attack wave pursues (native 359). */
+static uint32_t const save_version = 219;
 #else
 /* Version 137 appends Stampede channel, beast and blast callbacks to the save roster. */
 /* Version 138 registers the Lava Spawn split controller callback. */
@@ -649,7 +650,8 @@ static uint32_t const save_version = 218;
 /* Version 355 adds the lastSeen_t pool and visibility_t.recalled: the buildings each player remembers (#3249). */
 /* Version 356 writes a record of 64 bytes and more without its zeros (session/save_bytes.c, #2968). */
 /* Version 358 saves RegisterStackedSound regions and gsound_t.distance_cutoff (#3460). */
-static uint32_t const save_version = 358;
+/* Version 359 gives released guards a sent state and a target player in place of the idle order. */
+static uint32_t const save_version = 359;
 
 #endif
 

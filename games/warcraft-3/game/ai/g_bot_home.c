@@ -87,12 +87,13 @@ botHoming_t *G_BotTrackHome(edict_t *unit) {
     return &bot->homing[ARRAY_COUNT(bot->homing) - 1];
 }
 
-bool G_BotGuardRemoved(edict_t const *unit) {
-    bot_t const *bot = &level.bots[unit->s.player];
-    FOR_EACH_ARRAY(botHoming_t const, it, bot->removed_guards)
-        if (it->unit == unit && it->spawn_time == unit->spawn_time) return true;
-    return false;
+static botHoming_t *G_BotReleased(edict_t const *unit) {
+    FOR_EACH_ARRAY(botHoming_t, it, level.bots[unit->s.player].removed_guards)
+        if (it->unit == unit && it->spawn_time == unit->spawn_time) return it;
+    return NULL;
 }
+
+bool G_BotGuardRemoved(edict_t const *unit) { return G_BotReleased(unit) != NULL; }
 
 static bool G_BotDropHome(edict_t *unit);
 static bool G_BotUnscripted(edict_t *unit) {
@@ -451,7 +452,22 @@ void G_BotRemoveHome(edict_t *unit) {
     G_BotDropHome(unit);
     G_BotLeaveCaptains(unit);
     G_BotSetGatherer(unit, false);
+    botHoming_t *sent = G_BotReleased(unit);
+    if (sent && sent->state == BOT_HOMING_SENT) G_BotSetGuardRemoved(unit, false);
     if (!G_BotSetGuardRemoved(unit, true)) unit_issueimmediateorder(unit, "stop");
+}
+
+/* A unit that SuicideUnit sends is released: common.ai adds IgnoredUnits to the number it wants, and n07_rainbow.ai begins
+ * its next wave in the same second. Ours stayed with the captain at home, who called it back at once, so Night Elf
+ * mission 7's first three waves turned round and came as one. */
+void G_BotSendToDie(edict_t *unit, int32_t victim) {
+    G_BotDropHome(unit);
+    G_BotLeaveCaptains(unit);
+    G_BotSetGatherer(unit, false);
+    G_BotSetGuardRemoved(unit, true);
+    botHoming_t *it = G_BotReleased(unit);
+    it->state = BOT_HOMING_SENT;
+    it->victim = victim;
 }
 
 /* RecycleGuardPosition starts a fresh walk even after arrival. A removed guard skips the first stop.
