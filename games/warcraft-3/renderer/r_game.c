@@ -1792,7 +1792,7 @@ static void R_W3CollectSceneLights(void) {
             }
         }
     }
-    if (tr.scene.mode == LIGHTING_ENHANCED && atoi(ri.CvarString("r_glow_lights", "1"))) R_W3CollectGlowLights();
+    if (tr.scene.mode == LIGHTING_ENHANCED && atoi(ri.CvarString("r_glow_lights", "0"))) R_W3CollectGlowLights();
 }
 
 void R_SetSplatLighting(vec3_t const *origin, float radius) {

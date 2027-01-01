@@ -100,7 +100,7 @@ SDL_MARKER := $(SDL_BUILD)/built-by-make
 BASE_INCLUDES := -I. -Ishared -Ishared/types -I"$(SDL_PREFIX)/include"
 BASE_FLAGS := -isysroot "$(SDK_PATH)" -arch $(ARCH) $(MIN_FLAG) -O3 -g \
 	-Wall -Wmisleading-indentation -fno-common \
-	-DGLES_SILENCE_DEPRECATION -MMD -MP $(BASE_INCLUDES)
+	-D__IPHONEOS__=1 -DGLES_SILENCE_DEPRECATION -MMD -MP $(BASE_INCLUDES)
 WC3_INCLUDES := -Icommon -Iclient -Iserver -Irenderer -Isound \
 	-Igames/warcraft-3 -Igames/warcraft-3/common -Igames/warcraft-3/game \
 	-Igames/warcraft-3/game/api -Igames/warcraft-3/game/skills \

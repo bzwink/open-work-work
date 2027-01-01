@@ -15,6 +15,7 @@
 edict_t *alloc_test_unit(uint32_t class_id, float x, float y);
 void reset_entities(void);
 void setup_test_world(void);
+bool run_test_jass(cstring_t script);
 slkTestData_t *parse_slk_string(char const *text);
 void free_slk_rows(slkTestData_t *rows);
 
@@ -212,6 +213,28 @@ TEST(wc3_spell, hippogryph_pickup_order_chooses_nearest_valid_archer) {
 	FILTER_EDICTS(ent, ent->inuse && ent->class_id == BZ_OGRU && ent->s.player == 0 && ent != fix.wrong)
 		rider = ent;
 	T_ASSERT(rider);
+	couple_done(&fix);
+}
+
+/* The button did nothing for a pair farther apart than Rng, 100 in Reign of Chaos' campaign: nobody walked. */
+TEST(wc3_spell, hippogryph_pickup_button_walks_to_an_archer_out_of_range) {
+	coupleFix_t fix;
+	couple_setup(&fix, COUPLE_MOUNT_SLK, BZ_ACOH, BZ_HFOO, BZ_HPEA);
+	T_ASSERT(G_TestPushAbilityConfig("[Acoh]\nOrder=loadarcher\n"));
+	fix.caster->movetype = MOVETYPE_STEP, fix.caster->collision = 16.0f, fix.caster->unitinfo.MoveSpeed = 400.0f;
+	fix.caster->stand = unit_stand, fix.caster->think = monster_think;
+	fix.partner->s.origin2.x = fix.partner->old_origin.x = 800.0f;
+	gi.LinkEntity(fix.partner);
+	unit_stand(fix.caster);
+	level.started = level.scriptsStarted = true;
+	T_ASSERT(run_test_jass("function main takes nothing returns nothing\nendfunction\n"));
+	T_ASSERT(S_CastNearestCouplePartner(fix.caster, BZ_ACOH));
+	T_ASSERT(!M_IsDead(fix.caster) && !M_IsDead(fix.partner));
+	T_EQ(G_GetCurrentOrderId(fix.caster), G_OrderId("loadarcher"));
+	FOR_LOOP(i, 40) if (!M_IsDead(fix.caster)) level.time += FRAMETIME, globals.RunFrame();
+	T_ASSERT(M_IsDead(fix.caster) && M_IsDead(fix.partner));
+	T_EQ(couple_count(BZ_OGRU, 0), 2);
+	G_TestPopAbilityConfig();
 	couple_done(&fix);
 }
 

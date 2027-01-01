@@ -3329,6 +3329,9 @@ bool ReadGame(cstring_t filename) {
         main_generation[i] = event->inuse && event->type != EVENT_GAME_ENTER_REGION &&
             event->type != EVENT_GAME_LEAVE_REGION ? event->handle_generation + 1 : 0;
     }
+    /* A quest's record holds only the items it has: main()'s third item stayed behind a saved quest of two, moved every
+     * later questitem handle on by one, and NightElf05's saves past its gate were refused at the script. */
+    FOR_LOOP(i, MAX_QUESTS) G_RemoveQuest(&level.quests[i]);
     G_ClearJassNumbers(); /* main()'s counts; nothing read below counts until the saved ones are back at the end */
     if (!ReadMappedFields(f, level_fields, (uint8_t *)&level)) {
         fprintf(stderr, "WC3 LoadGame: failed at level state\n"); fclose(f); return false;
@@ -4036,6 +4039,27 @@ TEST(wc3_save, disabled_player_abilities_grow_and_round_trip) {
     G_SetPlayerAbilityAvailable(client, abilities[32], true);
     T_ASSERT(G_IsPlayerAbilityAvailable(client, abilities[32]));
     T_ASSERT(!G_IsPlayerAbilityAvailable(client, abilities[95]));
+    remove(filename);
+}
+
+/* NightElf05's main() gives its first quest three items; past the gate the script makes it again with two. */
+TEST(wc3_save, a_loaded_quest_keeps_none_of_mains_items) {
+    cstring_t const filename = Test_TempPath("wc3-save-quest-items.bin");
+
+    setup_test_world();
+    strlcpy(level.map_path, "Maps\\Campaign\\QuestItems.w3m", sizeof(level.map_path));
+    FOR_LOOP(i, 2) {
+        level.quests[i] = (quest_t){ .title = strdup("Saved quest"), .inuse = true, .enabled = true, .num_items = 2 };
+        FOR_LOOP(j, 2) level.quests[i].items[j] = (questItem_t){ .description = strdup("Saved item"), .inuse = true };
+    }
+    T_ASSERT(WriteGame(filename));
+    level.quests[0].items[2] = (questItem_t){ .description = strdup("Map startup item"), .inuse = true };
+    level.quests[0].num_items = 3;
+    T_ASSERT(ReadGame(filename));
+    T_EQ(level.quests[0].num_items, 2);
+    T_ASSERT(level.quests[0].items[1].inuse);
+    T_ASSERT(!level.quests[0].items[2].inuse);
+    T_ASSERT(G_LoadJassHandle("questitem", 2) == &level.quests[1].items[0]);
     remove(filename);
 }
 

@@ -203,6 +203,7 @@ static void mdx_spawn_particle(void *raw) {
     p->blend_mode = MDLX_ParticleBlendMode(ctx->emitter->FilterMode);
     p->glow = p->blend_mode == BLEND_MODE_ADD && !ctx->model->lights && !ctx->emitter->water;
     p->fogged = !(flags & MDLXNODE_Unfogged) && MDLX_BlendTakesFog(p->blend_mode);
+    p->unshaded = flags & MDLXNODE_Unshaded_EmitterUsesMdl;
     p->priority = ctx->emitter->PriorityPlane;
     p->emitter_id = ctx->order.owner;
     p->placed = ctx->order.owner != 0;

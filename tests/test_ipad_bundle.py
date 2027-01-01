@@ -66,6 +66,14 @@ class IPadEOSBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "SDK-free"):
             bundle.bundle_eos(self.repo, self.target)
 
+    def test_framework_plist_uses_version_argument(self):
+        plist = bundle.framework_plist("shared", "com.openwarcraft3.warcraft3", "16.0", "0.25.0")
+        self.assertEqual(plist["CFBundleShortVersionString"], "0.25.0")
+        self.assertEqual(plist["CFBundleVersion"], "0.25.0")
+        default_plist = bundle.framework_plist("shared", "com.openwarcraft3.warcraft3", "16.0")
+        self.assertEqual(default_plist["CFBundleShortVersionString"], "1.0")
+        self.assertEqual(default_plist["CFBundleVersion"], "1")
+
 
 if __name__ == "__main__":
     unittest.main()

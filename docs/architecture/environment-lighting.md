@@ -142,7 +142,10 @@ intensity's reach, lit Sheep Tag's ground 2.5 times as far out.
 
 ## Particle lights
 
-Enhanced lighting only (`r_glow_lights`, on by default). Most stock fires, missiles and spells have additive particles
+With Enhanced lighting, `r_glow_lights 1` turns on particle lights. They [default to off](../design/guidelines/additions-are-opt-out.md)
+because the contributor measured 6–7 ms of extra GPU time per frame in a 140-unit battle on an M2 Max at 2560×1440.
+`commands.particle_lights_are_opt_in` checks both switches. Recycled particles drop both their glow and unshaded
+flags (`mdx_ui.a_recycled_particle_forgets_both_lighting_flags`). Most stock fires, missiles and spells have additive particles
 and no light node, so they lit nothing. `R_ParticleGlows` (`renderer/r_particles.c`) adds up the living additive
 particles of each emitter from size, opacity, colour and the mean colour of their texture. `R_W3CollectGlowLights` merges
 emitters within 128 units into one omni light. A model that has a light of its own is left out.

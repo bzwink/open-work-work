@@ -72,6 +72,11 @@ higher corners take `upperTile` when set. For the abyss cliff `COrd` this keeps 
 as authored) instead of the opaque-black `Oaby` abyss atlas, whose full cell has alpha 255. Test:
 `renderer_terrain.abyss_cliff_paints_low_corners_with_ground_and_high_corners_with_upper_tile`.
 
+A cave entrance (special doodad, replacement ID 11) covers its cells with a floor cut from the cliff texture, so their
+corners take `groundTile` too, the flat ones before the mouth included. NightElf05's lava ended in a square there.
+HiveWE, Warsmash and mdx-m3-viewer repaint the corners of cliff cells under a cave but not of flat ones; not compared
+with a retail picture. Test: `renderer_terrain.cave_entrance_paints_its_cells_with_the_cliffs_ground`.
+
 ## Water surface and shorelines (#658, #659)
 
 Renderer code: `r_war3map_water.c`, `R_WaterCornerColor` in `r_war3map_utils.c`, `r_war3map_shore.c`.

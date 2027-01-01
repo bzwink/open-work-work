@@ -14,10 +14,12 @@ Defend (`Adef`), Raven Form, or cargo load. TFT class names:
 `Acou` (`CAbilityCouple`) is an abstract parent with no AbilityData row. Do not
 register it.
 
-The trained `Acoh` command uses the authored 100-unit range to find the nearest
-living, friendly `DataA` Archer and picks it up without opening unit-target
-mode. The command remains unavailable until `Acoh` is present and research
-allows its use. Retail ability data authors `Requires=Reht` for both `Acoa`
+The trained `Acoh` command orders the Hippogryph to the nearest living, friendly
+`DataA` Archer within 900 (Couple Instant's `Area`; `Acoh` authors none) without
+opening unit-target mode. It flies there and picks the Archer up at the authored
+100-unit range; `Acoa` does the same for the Archer. `Custom_V0`, the data of
+Reign of Chaos' campaign, gives its units these two. The command remains
+unavailable until `Acoh` is present and research allows its use. Retail ability data authors `Requires=Reht` for both `Acoa`
 (Archer mounts) and `Acoh` (Hippogryph picks up Archer); the `Aco2`/`Aco3`
 instant variants carry the same requirement. `Reht` is Hippogryph Taming.
 Execution validates the research state as well as the command card, so direct

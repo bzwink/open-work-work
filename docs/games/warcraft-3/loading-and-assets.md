@@ -587,23 +587,18 @@ rectangular `pathTex` footprint. The WC3 renderer reads the special placements
 in the `war3map.doo` tail, resolves `Doodads.slk` `pathTex` (including W3D
 custom doodad ID inheritance and map overrides), and marks covered 128-unit
 cells *before* baking terrain. The cliff baker skips those cells, including on
-terrain rebuilds. **The ground baker and splat placement do not use this mask:**
-normal W3E ground tiles and overlays remain visible where `R_TileHasGround`
-permits them. This is intended to reduce the rectangular ground void seen behind the
-OrcX01 Goblin Cave when both ground and cliffs were suppressed. The mask is visual
+terrain rebuilds. The ground baker skips them too (`R_W3CellDrawsGround`): all
+50 stock models with replacement ID 11 cover their whole footprint, and the ground
+in the plane of their floor flickered through it. Splats keep their place. The mask is visual
 only; gameplay pathing/collision and terrain height queries stay unchanged.
 Missing or malformed pathing textures do not remove geometry. The mask is
 cleared on map replacement.
 
 Warsmash's `War3MapViewer` suppresses both ground and generated cliff cells
-for special doodads, but Open Work Work renders the special cave as an ordinary
-height-adjusted MDX entity. For the observed OrcX01 result, retaining authored
-ground while suppressing generated cliffs is a narrow compatibility adjustment,
-**not yet a verified retail-equivalent terrain replacement rule**. This does
-not fabricate ground on W3E cliff-transition tiles where `R_TileHasGround` is
-false, so any remaining open gap must be investigated before widening the
-cutout or adding synthetic geometry. The MDX cave model's position, scale,
-rotation and replaceable cliff-texture selection are unchanged.
+for special doodads as well. The fitted model takes the terrain light of
+`SetDayNightModels`, not the unit light (`R_W3IsFittedModel`): NightElf05's cave
+entrances stood in the cliffs as dark squares. It takes the ground's fog too
+(`R_W3FogWeight`), or the squares came back wherever no unit looked. Not compared with a retail picture.
 
 ### Selective cliff joins at special cave mouths
 

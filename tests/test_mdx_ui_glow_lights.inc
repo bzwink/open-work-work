@@ -1,5 +1,17 @@
 /* test_mdx_ui_glow_lights.inc - the lights Enhanced lighting makes of glowing particles (included by test_mdx_ui.c). */
 
+TEST(mdx_ui, a_recycled_particle_forgets_both_lighting_flags) {
+    test_particles_reset();
+    cparticle_t *p = R_SpawnParticle();
+    p->glow = p->unshaded = true;
+    R_DiscardParticle(p);
+    cparticle_t *next = R_SpawnParticle();
+    T_EQ(next, p);
+    T_ASSERT(!next->glow);
+    T_ASSERT(!next->unshaded);
+    test_particles_reset();
+}
+
 /* One glowing particle of an emitter that stands at `pivot`, thrown `out` units along x. */
 static void test_glow_particle(uint32_t emitter_id, float pivot, float out) {
     cparticle_t *p = R_SpawnParticle();

@@ -4,7 +4,7 @@
 
 /* Hippogryph couple: Acoa/Acoh merge two living same-owner units into UnitID;
  * Adec splits the rider into DataA+DataB. Not Defend, not cargo, not Raven Form.
- * The stock Archer and Hippogryph have Couple Instant (Acoi, s_couple_instant.c). */
+ * Those of Reign of Chaos' campaign have Acoa/Acoh, all others Couple Instant (Acoi, s_couple_instant.c). */
 
 static bool couple_validate(edict_t *caster, spellTarget_t st, abilityitem_t const *spell) {
 	edict_t *target = st.entity;
@@ -20,8 +20,11 @@ static bool couple_validate(edict_t *caster, spellTarget_t st, abilityitem_t con
 	return true;
 }
 
-/* Couple abilities are command-card actions: execute directly on the nearest
- * valid partner rather than entering target mode. */
+#define COUPLE_SEEK 900.0f // world units; the Area of Couple Instant (Aco2, Aco3), as Acoa and Acoh author none
+
+/* Couple abilities are command-card actions: the button orders the caster to the nearest
+ * valid partner rather than entering target mode. It walks there: Reign of Chaos' custom data gives the campaign's
+ * Archer and Hippogryph Acoa and Acoh, whose range of 100 made the button do nothing for a pair farther apart. */
 bool S_CastNearestCouplePartner(edict_t *caster, uint32_t code) {
 	ability_t const *ability = S_SpellAbilityForCode(code);
 	edict_t *best = NULL;
@@ -42,16 +45,17 @@ bool S_CastNearestCouplePartner(edict_t *caster, uint32_t code) {
 	              target != caster && target->class_id == partner &&
 	              S_SpellIsFriend(caster, target)) {
 		float const distance = Vector2_distance(&caster->s.origin2, &target->s.origin2);
-		if (distance > range || !S_SpellAllowsTarget(code, caster, target)) continue;
+		if (distance > MAX(range, COUPLE_SEEK) || !S_SpellAllowsTarget(code, caster, target)) continue;
 		if (distance >= best_distance) continue;
 		best = target;
 		best_distance = distance;
 	}
-	return best && S_CastUnitTargetSpell(caster, code, best);
+	return best && S_IssueSpellOrder(&MAKE(spellOrder_t, .caster = caster, .code = code, .unit = best,
+	                                       .order = S_AbilityOrder(caster, code)));
 }
 
 /* Spawn the authored rider first, then use up both inputs. They die without a killer, as Couple Instant's pairs do in
- * 1.29.2 (#3079); no stock unit has these two. Both were freed without a word to scripts. */
+ * 1.29.2 (#3079). Both were freed without a word to scripts. */
 static void couple_execute(edict_t *caster, spellTarget_t st, abilityitem_t const *spell) {
 	edict_t *target = st.entity, *rider;
 	uint32_t level, result;

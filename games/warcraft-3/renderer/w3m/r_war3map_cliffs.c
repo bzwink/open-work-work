@@ -316,9 +316,32 @@ static int R_CliffGroundIndex(war3map_t const *map, uint32_t tile) {
     return -1;
 }
 
+/* Lays the cliff type's own ground at the corners of nx by ny cells, for the art of the cliff to run into.
+ * CliffTypes.slk groundTile is the low side's tile and upperTile ("_" = none) the high side's; only Outland's
+ * abyss cliff (COrd: Oaby below, Osmb above) has both. Painting the abyss onto high corners turned plateau
+ * rims into solid black tiles (issue #597). */
+static void R_PaintCliffGround(war3map_t const *map, cliffData_t const *data, rect_t const *cells, int baselevel) {
+    int const low_ground = R_CliffGroundIndex(map, data->groundTile);
+    int const high_ground = R_CliffTileIsSet(data->upperTile) ? R_CliffGroundIndex(map, data->upperTile) : low_ground;
+    for (int px = MAX(0, (int)cells->x); px <= cells->x + cells->w && px < map->width; px++)
+        for (int py = MAX(0, (int)cells->y); py <= cells->y + cells->h && py < map->height; py++) {
+            war3mapVertex_t *vert = (war3mapVertex_t *)GetWar3MapVertex(map, px, py);
+            int const ground = vert->level > baselevel ? high_ground : low_ground;
+            if (ground >= 0) vert->ground = ground;
+        }
+}
+
 static void R_MakeCliff(war3map_t const *map, uint32_t x, uint32_t y, cliffData_t const *data) {
     struct War3MapVertex tile[4];
-    if (R_W3SpecialCellCovered(map, x, y)) return;
+    /* A cave entrance's own floor is the cliff type's ground, on its flat cells too: the lava before NightElf05's caves
+     * ended in a square. The abyss of a type with two tiles stays off flat cells, which may be its plateau. */
+    if (R_W3SpecialCellCovered(map, x, y)) {
+        bool const cliff = R_ClassifyCell(map, (int)x, (int)y).kind == W3E_CELL_CLIFF;
+        if (R_CliffTexture(map, x, y) != data->cliff || (!cliff && R_CliffTileIsSet(data->upperTile))) return;
+        GetTileVertices(x, y, map, tile);
+        R_PaintCliffGround(map, data, &MAKE(rect_t, x, y, 1, 1), TileBaseLevel(tile));
+        return;
+    }
     /* 1.29.2's ramp rule (W3E_ClassifyCell). It replaced one that named transitions from each ramp corner's layer
      * over the lowest, which asked for CliffTransALHC0.mdx, a model retail does not have, at a ramp's side against a
      * deeper drop and left a hole (BattleShips Allstars); retail draws an ordinary cliff there. */
@@ -345,24 +368,10 @@ static void R_MakeCliff(war3map_t const *map, uint32_t x, uint32_t y, cliffData_
     
     vec2_t offset = { ((int)x + cell.ox) * TILE_SIZE, ((int)y + cell.oy) * TILE_SIZE };
 
-    /* CliffTypes.slk groundTile is the low side's tile and upperTile ("_" = none) the high side's; only Outland's
-     * abyss cliff (COrd: Oaby below, Osmb above) has both. Painting the abyss onto high corners turned plateau
-     * rims into solid black tiles (issue #597). */
-    bool const has_upper = R_CliffTileIsSet(data->upperTile);
-    int const low_ground = R_CliffGroundIndex(map, data->groundTile);
-    int const high_ground = has_upper ? R_CliffGroundIndex(map, data->upperTile) : low_ground;
-    if (low_ground >= 0 || high_ground >= 0) {
-        vec3_t span = Vector3_sub(&pModel->mdx->bounds.box.max, &pModel->mdx->bounds.box.min);
-        int sx = offset.x / TILE_SIZE, sy = offset.y / TILE_SIZE;
-        int nx = is_ramp && span.y > span.x ? 2 : 1, ny = is_ramp && span.x >= span.y ? 2 : 1;
-        /* Ramp models cover two cells: their low-side corners need the same cliff ground texture. */
-        for (int px = MAX(0, sx); px <= sx + nx && px < map->width; px++)
-            for (int py = MAX(0, sy); py <= sy + ny && py < map->height; py++) {
-                war3mapVertex_t *vert = (war3mapVertex_t *)GetWar3MapVertex(map, px, py);
-                int const ground = vert->level > baselevel ? high_ground : low_ground;
-                if (ground >= 0) vert->ground = ground;
-            }
-    }
+    /* Ramp models cover two cells: their low-side corners need the same cliff ground texture. */
+    vec3_t const span = Vector3_sub(&pModel->mdx->bounds.box.max, &pModel->mdx->bounds.box.min);
+    R_PaintCliffGround(map, data, &MAKE(rect_t, (int)(offset.x / TILE_SIZE), (int)(offset.y / TILE_SIZE),
+                                        is_ramp && span.y > span.x ? 2 : 1, is_ramp && span.x >= span.y ? 2 : 1), baselevel);
 
     cliff_bake.current_group++;
     uint32_t const piece_first = cliff_bake.num_vertices;

@@ -811,7 +811,7 @@ void Cvar_Init(void) {
               "shadows: 0=off, 1=classic (shadow textures and baked terrain shadows), 2=real-time shadow map");
     Cvar_GetD("r_lighting",       "0",                 CVAR_ARCHIVE | CVAR_UI,
               "lighting: 0=classic (per-vertex, clipped, linear fog), 1=enhanced (per-pixel HDR, filmic tone curve, aerial fog)");
-    Cvar_GetD("r_glow_lights",    "1",                 CVAR_ARCHIVE | CVAR_UI,
+    Cvar_GetD("r_glow_lights",    "0",                 CVAR_ARCHIVE | CVAR_UI,
               "enhanced lighting: fires, missiles and spells without a light of their own light their surroundings: 0=off, 1=on");
     Cvar_GetD("r_flicker",        "0",                 CVAR_ARCHIVE | CVAR_UI, "enhanced lighting: firelight wavers: 0=off, 1=on");
     Cvar_GetD("r_water",          "0",                 CVAR_ARCHIVE | CVAR_UI,

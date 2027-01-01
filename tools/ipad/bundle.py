@@ -10,7 +10,7 @@ import subprocess
 FRAMEWORKS = ('shared', 'jass', 'sheet', 'renderer', 'game', 'menu')
 
 
-def framework_plist(name, bundle_id, minimum):
+def framework_plist(name, bundle_id, minimum, version='1.0'):
     return {
         'CFBundleIdentifier': bundle_id + '.' + name,
         'CFBundleExecutable': name,
@@ -19,8 +19,8 @@ def framework_plist(name, bundle_id, minimum):
         'CFBundleDevelopmentRegion': 'en',
         'CFBundleInfoDictionaryVersion': '6.0',
         'CFBundlePackageType': 'FMWK',
-        'CFBundleShortVersionString': args.version,
-        'CFBundleVersion': args.version if args.version != '1.0' else '1',
+        'CFBundleShortVersionString': version,
+        'CFBundleVersion': version if version != '1.0' else '1',
         'MinimumOSVersion': minimum,
     }
 
@@ -89,7 +89,7 @@ def main():
     for name in FRAMEWORKS:
         dest = frameworks_dir / (name + '.framework')
         shutil.copytree(args.frameworks / (name + '.framework'), dest)
-        (dest / 'Info.plist').write_bytes(plistlib.dumps(framework_plist(name, args.bundle_id, args.minimum)))
+        (dest / 'Info.plist').write_bytes(plistlib.dumps(framework_plist(name, args.bundle_id, args.minimum, args.version)))
     shutil.copytree(root / 'share', target / 'share')
     wc3_share = root / 'games/warcraft-3/share'
     if wc3_share.is_dir():
