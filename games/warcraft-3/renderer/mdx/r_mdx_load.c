@@ -2,6 +2,8 @@
 #include "renderer/r_local.h"
 #include "games/warcraft-3/common/attach_words.h"
 
+#define MDX_REFORGED_LIGHT_TAIL 24 // bytes after the ambient intensity: how a light fades into fog, not read
+
 uint32_t GetModelKeyFrameSize(MODELKEYTRACKDATATYPE dataType, MODELKEYTRACKTYPE keyTrackType);
 
 #define FOR_EACH_LIST(type, property, list) \
@@ -59,6 +61,11 @@ enum {
     ID_MTGC = MAKEFOURCC('M','T','G','C'),
     ID_UVAS = MAKEFOURCC('U','V','A','S'),
     ID_MATS = MAKEFOURCC('M','A','T','S'),
+    ID_TANG = MAKEFOURCC('T','A','N','G'),
+    ID_SKIN = MAKEFOURCC('S','K','I','N'),
+    ID_KFC3 = MAKEFOURCC('K','F','C','3'),
+    ID_KFCA = MAKEFOURCC('K','F','C','A'),
+    ID_KFTC = MAKEFOURCC('K','F','T','C'),
     ID_LAYS = MAKEFOURCC('L','A','Y','S'),
     ID_KGAO = MAKEFOURCC('K','G','A','O'),
     ID_KGAC = MAKEFOURCC('K','G','A','C'),
@@ -207,32 +214,34 @@ void ReadGeosetMatrices(sizeBuf_t *buffer, mdxGeoset_t *geoset) {
     SFileReadArray2(buffer, geoset, bounds, sizeof(mdxBounds_t));
 }
 
+/* Reads one UV channel, the `uvset`th. False when it is not one of this geoset. */
+static bool ReadGeosetUVs(sizeBuf_t *buffer, mdxGeoset_t *geoset, uint32_t uvset) {
+    uint32_t count = MSG_ReadLong(buffer), sets = MAX(1, geoset->num_texcoordChannels);
+    size_t bytes = (size_t)count * sizeof(vec2_t), remain = buffer->cursize - buffer->readcount;
+    if (uvset >= sets || count != geoset->num_vertices || bytes > remain ||
+        sets - uvset > 1 + remain / (2 * sizeof(uint32_t)) || (!uvset && bytes && sets > remain / bytes)) {
+        fprintf(stderr, "MDX: invalid UVBS channel %u (%u vertices, %u channels)\n", uvset, count, sets);
+        geoset->num_texcoordChannels = -1;
+        buffer->readcount = buffer->cursize;
+        return false;
+    }
+    /* Cave models have UV0 for the cliff and UV1 for their alpha-key overlay. The old reader
+     * replaced UV0 with each UVBS, leaking its allocation and streaking the cliff layer. */
+    if (!uvset) {
+        geoset->num_texcoord = count;
+        geoset->texcoord = bytes ? ri.MemAlloc(bytes * sets) : NULL;
+    }
+    if (bytes) MSG_Read(buffer, geoset->texcoord + (size_t)uvset * count, bytes);
+    return true;
+}
+
 void ReadGeoset(sizeBuf_t *buffer, mdxGeoset_t *geoset) {
     uint32_t header, uvset = 0;
     while (MSG_Read(buffer, &header, 4)) {
         switch (header) {
             case ID_VRTX: SFileReadArray2(buffer, geoset, vertices, sizeof(vec3_t)); break;
             case ID_NRMS: SFileReadArray2(buffer, geoset, normals, sizeof(vec3_t)); break;
-            case ID_UVBS: {
-                uint32_t count = MSG_ReadLong(buffer), sets = MAX(1, geoset->num_texcoordChannels);
-                size_t bytes = (size_t)count * sizeof(vec2_t), remain = buffer->cursize - buffer->readcount;
-                if (uvset >= sets || count != geoset->num_vertices || bytes > remain ||
-                    sets - uvset > 1 + remain / (2 * sizeof(uint32_t)) || (!uvset && bytes && sets > remain / bytes)) {
-                    fprintf(stderr, "MDX: invalid UVBS channel %u (%u vertices, %u channels)\n", uvset, count, sets);
-                    geoset->num_texcoordChannels = -1;
-                    buffer->readcount = buffer->cursize;
-                    return;
-                }
-                /* Cave models have UV0 for the cliff and UV1 for their alpha-key overlay. The old reader
-                 * replaced UV0 with each UVBS, leaking its allocation and streaking the cliff layer. */
-                if (!uvset) {
-                    geoset->num_texcoord = count;
-                    geoset->texcoord = bytes ? ri.MemAlloc(bytes * sets) : NULL;
-                }
-                if (bytes) MSG_Read(buffer, geoset->texcoord + (size_t)uvset * count, bytes);
-                uvset++;
-                break;
-            }
+            case ID_UVBS: if (!ReadGeosetUVs(buffer, geoset, uvset++)) return; break;
             case ID_PTYP: SFileReadArray2(buffer, geoset, primitiveTypes, sizeof(int)); break;
             case ID_PCNT: SFileReadArray2(buffer, geoset, primitiveCounts, sizeof(int)); break;
             case ID_PVTX: SFileReadArray2(buffer, geoset, triangles, sizeof(short)); break;
@@ -558,16 +567,18 @@ void ReadAttachment(sizeBuf_t *buffer, mdxAttachment_t *attachment) {
     }
 }
 
-void ReadLight(sizeBuf_t *buffer, mdxLight_t *light) {
+static void ReadLightRecord(sizeBuf_t *buffer, mdxLight_t *light, uint32_t extra) {
     uint32_t lightSize = MSG_ReadLong(buffer), header;
     ReadNode(buffer, &light->node, lightSize - sizeof(lightSize));
     MSG_READ(buffer, light->type);
+    buffer->readcount += extra;
     MSG_READ(buffer, light->AttenuationStart);
     MSG_READ(buffer, light->AttenuationEnd);
     MSG_READ(buffer, light->Color);
     MSG_READ(buffer, light->Intensity);
     MSG_READ(buffer, light->AmbColor);
     MSG_READ(buffer, light->AmbIntensity);
+    buffer->readcount += extra ? MDX_REFORGED_LIGHT_TAIL : 0;
     while (MSG_Read(buffer, &header, 4)) {
         switch (header) {
             case ID_KLAV:
@@ -588,6 +599,8 @@ void ReadLight(sizeBuf_t *buffer, mdxLight_t *light) {
     }
 
 }
+
+void ReadLight(sizeBuf_t *buffer, mdxLight_t *light) { ReadLightRecord(buffer, light, 0); }
 
 void ReadGeosetAnim(sizeBuf_t *buffer, mdxGeosetAnim_t *geosetAnim) {
     uint32_t blockHeader;
@@ -620,13 +633,20 @@ mdxNode_t *MDLX_GetModelNodeWithObjectID(mdxModel_t *model, uint32_t objectID) {
     return NULL;
 }
 
+static void MDLX_ReleaseModelGeoset(mdxGeoset_t *geoset);
+#include "r_mdx_reforged.inc"
+
+/* Every reader below sees the version: VERS is the first block of a file. */
+static bool MDLX_IsReforged(mdxModel_t const *model) { return model->version == MDX_VERSION_REFORGED; }
+
 blockReadCode_t MDLX_ReadMODL(sizeBuf_t *sb, mdxModel_t *model) {
     MSG_Read(sb, &model->info, sizeof(mdxInfo_t));
     return BLOCKREAD_OK;
 }
 
 blockReadCode_t MDLX_ReadVERS(sizeBuf_t *sb, mdxModel_t *model) {
-    if ((model->version = MSG_ReadLong(sb)) != 800) {
+    model->version = MSG_ReadLong(sb);
+    if (model->version != MDX_VERSION_CLASSIC && model->version != MDX_VERSION_REFORGED) {
         fprintf(stderr, "Usupported MDLX version %d\n", model->version);
         return BLOCKREAD_ERROR;
     } else {
@@ -640,14 +660,16 @@ blockReadCode_t MDLX_ReadEVTS(sizeBuf_t *sb, mdxModel_t *model) {
 }
 
 blockReadCode_t MDLX_ReadGEOS(sizeBuf_t *sb, mdxModel_t *model) {
-    MODEL_READ_LIST(sb, Geoset, geosets);
+    if (MDLX_IsReforged(model)) { MODEL_READ_LIST(sb, ReforgedGeoset, geosets); }
+    else { MODEL_READ_LIST(sb, Geoset, geosets); }
     FOR_EACH_LIST(mdxGeoset_t, geo, model->geosets)
         if (geo->num_texcoordChannels < 0) return BLOCKREAD_ERROR;
     return BLOCKREAD_OK;
 }
 
 blockReadCode_t MDLX_ReadMTLS(sizeBuf_t *sb, mdxModel_t *model) {
-    MODEL_READ_LIST(sb, Material, materials);
+    if (MDLX_IsReforged(model)) { MODEL_READ_LIST(sb, ReforgedMaterial, materials); }
+    else { MODEL_READ_LIST(sb, Material, materials); }
     return BLOCKREAD_OK;
 }
 
@@ -677,6 +699,7 @@ blockReadCode_t MDLX_ReadCLID(sizeBuf_t *sb, mdxModel_t *model) {
 }
 
 blockReadCode_t MDLX_ReadCAMS(sizeBuf_t *sb, mdxModel_t *model) {
+    if (MDLX_IsReforged(model)) return ReadReforgedCameras(sb, model);
     MODEL_READ_LIST(sb, Camera, cameras);
     return BLOCKREAD_OK;
 }
@@ -741,7 +764,8 @@ blockReadCode_t MDLX_ReadATCH(sizeBuf_t *sb, mdxModel_t *model) {
 }
 
 blockReadCode_t MDLX_ReadLITE(sizeBuf_t *sb, mdxModel_t *model) {
-    MODEL_READ_LIST(sb, Light, lights);
+    if (MDLX_IsReforged(model)) { MODEL_READ_LIST(sb, ReforgedLight, lights); }
+    else { MODEL_READ_LIST(sb, Light, lights); }
     return BLOCKREAD_OK;
 }
 
@@ -992,6 +1016,7 @@ mdxModel_t *R_ParseModelMDLX_CPU(void *data, uint32_t size) {
      * pointer after parsing instead of walking the MTLS linked list per draw. */
     FOR_EACH_LIST(mdxGeoset_t, geoset, model->geosets)
         geoset->material = MDLX_MaterialAt(model, (uint32_t)geoset->materialID);
+    if (MDLX_IsReforged(model)) MDLX_DropFarGeosets(model);
     MDX_SplitGeosets(model); /* geosets are found by their place in the file above, and nowhere after */
     model->bounds = MDX_CalculateBounds(model);
     return model;
@@ -1022,7 +1047,7 @@ void MDLX_ReleaseModelNode(mdxNode_t *node) {
     SAFE_DELETE(node->scale, ri.MemFree);
 }
 
-void MDLX_ReleaseModelGeoset(mdxGeoset_t *geoset) {
+static void MDLX_ReleaseModelGeoset(mdxGeoset_t *geoset) {
     if (geoset->vaos) R_Call(glDeleteVertexArrays, ARRAY_COUNT(geoset->vaos), geoset->vaos);
     SAFE_DELETE(geoset->vaos, ri.MemFree);
     SAFE_DELETE(geoset->matrixPalette, ri.MemFree);
@@ -1032,6 +1057,7 @@ void MDLX_ReleaseModelGeoset(mdxGeoset_t *geoset) {
     SAFE_DELETE(geoset->normals, ri.MemFree);
     SAFE_DELETE(geoset->texcoord, ri.MemFree);
     SAFE_DELETE(geoset->matrices, ri.MemFree);
+    SAFE_DELETE(geoset->skin, ri.MemFree);
     SAFE_DELETE(geoset->primitiveTypes, ri.MemFree);
     SAFE_DELETE(geoset->primitiveCounts, ri.MemFree);
     SAFE_DELETE(geoset->triangles, ri.MemFree);
@@ -1046,7 +1072,9 @@ void MDLX_ReleaseModelMaterial(mdxMaterial_t *material) {
     if (material->layers) {
         FOR_LOOP(i, material->num_layers) {
             SAFE_DELETE(material->layers[i].alpha, ri.MemFree);
+            SAFE_DELETE(material->layers[i].glow, ri.MemFree);
             SAFE_DELETE(material->layers[i].flipbook, ri.MemFree);
+            FOR_LOOP(map, MDX_MAP_COUNT) SAFE_DELETE(material->layers[i].frames[map], ri.MemFree);
         }
         ri.MemFree(material->layers);
     }

@@ -492,12 +492,14 @@ static void test_texparamf(GLenum target, GLenum name, GLfloat value) { (void)ta
 #define glGetFloatv test_getfloat
 #define glTexParameterf test_texparamf
 #undef glTexImage2D
+#undef glCompressedTexImage2D
 #undef glGenTextures
 #undef glBindTexture
 #undef glActiveTexture
 #undef glTexParameteri
 #undef glDeleteTextures
 #define glTexImage2D test_teximage
+#define glCompressedTexImage2D(...) ((void)0)
 #define glGenTextures test_gentex
 #define glBindTexture test_bindtex
 #define glActiveTexture test_activetex
@@ -3274,6 +3276,7 @@ TEST(renderer_model, mdx_geoset_with_one_group_shares_its_vertices_between_the_g
 }
 
 #include "tests/test_renderer_bone_groups.inc"
+#include "tests/test_renderer_mdx_reforged.inc"
 
 TEST(renderer_model, map_scope_precedes_base_model_and_clears_at_boundary) {
     model_t *first, *second;
@@ -3988,6 +3991,30 @@ TEST(renderer_shader, instanced_cache_keeps_one_identity_palette_entry) {
     T_EQ(shader->state.boneCount, 1);
     FOR_LOOP(j, 16) T_EQ(shader->state.bones[0].v[j], j % 5 == 0 ? 1.0f : 0.0f);
     T_EQ(shader_test.deleted, 2); T_EQ(shader_test.exitcode, 0);
+    R_ShutdownModelShader();
+}
+
+/* Classic models paid for maps they do not have, so those have programs of their own, compiled when a layer needs one. */
+TEST(renderer_shader, only_layers_with_maps_draw_with_the_maps_program) {
+    static cstring_t const maps[] = { "u_orm", "u_normals", "u_emissive", "u_team", "u_occlusion", "map_tint" };
+    FOR_LOOP(i, sizeof(maps) / sizeof(maps[0])) {
+        test_shader_source(1, &sd_model, false, NULL);
+        T_NULL(strstr(shader_src, maps[i]));
+        test_shader_source(1, &sd_model_maps, false, NULL);
+        T_NOT_NULL(strstr(shader_src, maps[i]));
+    }
+    reset_shader();
+    modelProg_t *shader = R_ModelShader();
+    shader->state.boneCount = 1;
+    shader->state.scene.mode = LIGHTING_ENHANCED;
+    R_ApplyShader(shader);
+    T_EQ(shader_test.links, 1);
+    shader->state.materialMaps = true;
+    FOR_LOOP(i, 2) R_ApplyShader(shader);
+    T_EQ(shader_test.links, 2);
+    shader->state.materialMaps = false;
+    R_ApplyShader(shader);
+    T_EQ(shader_test.links, 2);
     R_ShutdownModelShader();
 }
 

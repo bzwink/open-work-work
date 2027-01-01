@@ -197,31 +197,42 @@ bool gs_load(shaderProg_t *prog, const shader_desc_t *desc, void *state, size_t 
   return true;
 }
 
+/* Most uniforms are one word and have not changed since the last draw, which a call of memcmp takes long to say. */
+static inline bool gs_same(const void *a, const void *b, size_t bytes) {
+  uint32_t x, y;
+  if (bytes != sizeof(x)) return !memcmp(a, b, bytes);
+  memcpy(&x, a, sizeof(x));
+  memcpy(&y, b, sizeof(y));
+  return x == y;
+}
+
 /* Rebind on every submission: GL state belongs to a context and may be changed by other renderers. */
 bool gs_apply(shaderProg_t *prog, const void *state) {
   if (!prog || !prog->progid || !prog->desc || !state || !prog->state_size)
     return gs_error(NULL, "unavailable program or state");
-  uint32_t counts[MAX_SHADER_UNIFORMS] = {0};
+  /* gs_load checked every place in the state; what may change since is how many elements a counted uniform has. */
   for (size_t i = 0; i < MAX_SHADER_UNIFORMS && prog->desc->Uniforms[i].name; i++) {
     const shaderUniform_t *u = &prog->desc->Uniforms[i];
-    counts[i] = u->count ? u->count : 1;
-    if (u->counted) memcpy(&counts[i], (const char *)state + u->count_offset, sizeof(uint32_t));
-    if (!counts[i] || counts[i] > (u->count ? u->count : 1) ||
-        !gs_range(u->offset, gs_type_size(u->type), counts[i], prog->state_size))
+    if (!u->counted) continue;
+    uint32_t count;
+    memcpy(&count, (const char *)state + u->count_offset, sizeof(count));
+    if (!count || count > u->count)
       return gs_error(prog->desc->Name, "uniform=%s count=%u capacity=%u offset=%zu state_size=%zu rejected",
-                      u->name, counts[i], u->count ? u->count : 1, u->offset, prog->state_size);
+                      u->name, count, u->count, u->offset, prog->state_size);
   }
   glUseProgram(prog->progid);
   for (size_t i = 0; i < MAX_SHADER_UNIFORMS && prog->desc->Uniforms[i].name; i++) {
+    GLint loc = prog->locs[i];
+    if (loc < 0) continue;
     const shaderUniform_t *u = &prog->desc->Uniforms[i];
     const void *data = (const char *)state + u->offset;
-    GLint loc = prog->locs[i];
-    GLsizei count = (GLsizei)counts[i];
-    size_t bytes = gs_type_size(u->type) * counts[i];
-    if (loc < 0) continue;
-    uint32_t bit = UINT32_C(1) << i;
-    if (prog->cache && (prog->valid & bit) && prog->counts[i] == counts[i] &&
-        !memcmp((char *)prog->cache + u->offset, data, bytes)) continue;
+    uint32_t elements = u->count ? u->count : 1;
+    if (u->counted) memcpy(&elements, (const char *)state + u->count_offset, sizeof(elements));
+    GLsizei count = (GLsizei)elements;
+    size_t bytes = gs_type_size(u->type) * elements;
+    uint64_t bit = UINT64_C(1) << i;
+    if (prog->cache && (prog->valid & bit) && prog->counts[i] == elements &&
+        gs_same((const char *)prog->cache + u->offset, data, bytes)) continue;
     switch (u->type) {
       case UT_FLOAT:      glUniform1fv(loc, count, data); break;
       case UT_FLOAT_VEC2: glUniform2fv(loc, count, data); break;
@@ -252,7 +263,7 @@ bool gs_apply(shaderProg_t *prog, const void *state) {
     }
     if (prog->cache) memcpy((char *)prog->cache + u->offset, data, bytes);
     prog->valid |= bit;
-    prog->counts[i] = counts[i];
+    prog->counts[i] = elements;
   }
   return true;
 }

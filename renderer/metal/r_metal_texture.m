@@ -289,6 +289,7 @@ void glCompressedTexImage2D(
             break;
         case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT: f = MTLPixelFormatBC2_RGBA; break;
         case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT: f = MTLPixelFormatBC3_RGBA; break;
+        case GL_COMPRESSED_RG_RGTC2: f = MTLPixelFormatBC5_RGUnorm; break;
         default: Mgl_Once("compressed format", internal); return;
     }
     if (Mgl_Storage(t, level, f, w, h, false, opaque))
@@ -354,7 +355,7 @@ GLenum glCheckFramebufferStatus(GLenum target) {
     MglFramebuffer *f = g_fbo[id];
     return !id || (f && ((f->color && f->color->tex &&
                              !(f->color->tex.pixelFormat >= MTLPixelFormatBC1_RGBA &&
-                                 f->color->tex.pixelFormat <= MTLPixelFormatBC3_RGBA_sRGB)) ||
+                                 f->color->tex.pixelFormat <= MTLPixelFormatBC5_RGSnorm)) ||
                             (!f->color && f->depth && f->depth->tex)))
                ? GL_FRAMEBUFFER_COMPLETE
                : GL_FRAMEBUFFER_UNSUPPORTED;

@@ -70,6 +70,38 @@ TEST(mdx_texture, decode_model_parses_mdlx_cpu_only_and_handles_missing) {
     ri = saved;
 }
 
+/* A Reforged water: the colour and the ripples are flipbooks, whose slots both say 0, and the ORM map is not. */
+TEST(mdx_texture, a_reforged_waters_ripples_are_no_second_colour) {
+    enum { LAYER = 60 + 2 * 32 + 8, MATERIAL = 20 + LAYER };
+    float const one = 1;
+    uint32_t const track[] = { MAKEFOURCC('K','M','T','F'), 1, 0, UINT32_MAX, 0 }; /* one key, at 0 */
+    uint32_t file[6 + MATERIAL / 4] = { MAKEFOURCC('M','D','L','X'), MAKEFOURCC('V','E','R','S'), 4, MDX_VERSION_REFORGED,
+        MAKEFOURCC('M','T','L','S'), MATERIAL, MATERIAL, 0, 0, MAKEFOURCC('L','A','Y','S'), 1, LAYER };
+    uint32_t *head = file + 12, *slot = head + 14;
+    refImport_t saved = ri;
+    head[0] = BLEND_MODE_BLEND, head[3] = UINT32_MAX;
+    memcpy(head + 5, &one, sizeof(one));
+    head[12] = 1, head[13] = 3; /* lit by its maps; three slots */
+    FOR_LOOP(i, 2) {
+        memcpy(slot + 2, track, sizeof(track));
+        slot[7] = 6 + i;
+        slot += 8;
+    }
+    slot[0] = 8, slot[1] = 2;
+    ri.MemAlloc = mdx_async_alloc; ri.MemFree = mdx_async_free;
+    mdxModel_t *model = R_ParseModelMDLX_CPU(file, sizeof(file));
+    T_NOT_NULL(model);
+    mdxMaterialLayer_t const *layer = model->materials->layers;
+    T_NOT_NULL(layer->flipbook); T_NOT_NULL(layer->frames[MDX_MAP_NORMAL]);
+    T_NULL(layer->frames[MDX_MAP_ORM]);
+    T_EQ(*(int const *)layer->flipbook->values[0].data, 6);
+    T_EQ(*(int const *)layer->frames[MDX_MAP_NORMAL]->values[0].data, 7);
+    T_EQ(layer->maps[MDX_MAP_ORM], 8);
+    MDLX_FreeParsedCPU(model);
+    ri.MemFree(model);
+    ri = saved;
+}
+
 /* The files of mdx_names_read, and the one the loader took last. */
 static cstring_t const mdx_names_held[] = {
     "Dir.v2\\Crumble.mdx", "Dir.v2\\Crumble2.mdx", "Dir.v2\\Archer.mdx", "Dir.v2\\Text.mdl", "Dir.v2\\Text.mdx", "Dir.v2\\Bad.mdl",

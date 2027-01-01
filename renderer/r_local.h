@@ -123,6 +123,7 @@ struct texture {
     uint32_t width;
     uint32_t height;
     texture_t *next;
+    bool redless; /* a compressed picture whose last mip level has no red (R_MapOcclusion) */
 };
 
 struct render_buffer {
@@ -319,6 +320,10 @@ typedef struct modelState_s {
     vec3_t fogColor;
     vec4_t fogParams; /* start, end, density, fogEquation_t: R_SceneFogParams */
     int shadowMode; /* BZ_SHADOW_* (r_shader.h): this pass's role in the real-time shadow map */
+    int orm, normals, emissiveMap, team; /* sampler units of a layer's maps (BZ_ORM_UNIT and on) */
+    bool materialMaps; /* this layer has them, and is drawn by sd_model_maps (r_shader_maps.inc) */
+    float occlusion; /* R_MapOcclusion of its ORM map */
+    float emissive; /* strength of its emissive map */
     int instances; /* sampler unit of the instance texture (instanced variant) */
     int instanceBase; /* texel index of the first draw record of an instanced draw */
     sceneLight_t scene;
@@ -446,6 +451,10 @@ void R_DrawSky(void);
 void R_DrawDecals(void);
 void R_DrawAlphaSurfaces(void);
 void R_RenderFrame(viewDef_t const *viewDef);
+#define BZ_MAP_OCCLUSION 0.75f // share of the light that a fully occluded texel of an ORM map loses
+/* 60 of Reforged's 4700 ORM maps have no occlusion in them, 0 all over, which would say that no light reaches any of it:
+ * the rocks of a Fountain of Health, a Cannon Tower and Kael's hair were drawn at a quarter of their light. */
+static inline float R_MapOcclusion(texture_t const *orm) { return orm && !orm->redless ? BZ_MAP_OCCLUSION : 0.0f; }
 texture_t *R_AllocateTexture(uint32_t width, uint32_t height);
 void R_DrawCinematicFrame(drawCinematicFrame_t const *frame);
 texture_t *R_MakeSysFontTexture(void);

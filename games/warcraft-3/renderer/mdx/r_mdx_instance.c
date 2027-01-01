@@ -34,6 +34,8 @@ typedef struct mdxInstanceDraw_s {
     mdxMaterial_t const *material;
     texture_t const *texture;
     uint32_t layer, base, palette, seq;
+    uint32_t team; /* of a Reforged layer, whose shader takes the team's colour; 0 in any other */
+    float glow; /* mdxLayerState_t's */
     bool unshaded;
     float boundary; /* R_W3BoundaryObject: the record's second texel carries it to v_boundary */
     vec4_t color;
@@ -307,6 +309,8 @@ bool MDLX_InstanceSubmit(mdxEntityDraw_t const *draw) {
             bool const unshaded = force_unshaded || (layer->flags & MODEL_GEO_UNSHADED);
             if (!MDLX_InstanceQueue(&MAKE(mdxInstanceDraw_t, .model = model, .geoset = geoset,
                     .material = material, .layer = layerID, .base = base, .palette = palette, .seq = inst.seq++,
+                    .team = layer->hd ? TEAM_INDEX(entity->team) : 0,
+                    .glow = layer->hd ? MDLX_EvaluateLayerGlow(model, layer, entity->frame) : 0.0f,
                     .unshaded = unshaded, .boundary = boundary, .lights = unshaded ? 0 : lights,
                     .texture = MDLX_GetTexture(model, TEAM_INDEX(entity->team), layer->textureId,
                                                modeltex->replaceableID, skin, skin_slot),
@@ -328,6 +332,8 @@ static int MDLX_CompareInstanceDraws(void const *a, void const *b) {
     if (lhs->geoset->index != rhs->geoset->index) return lhs->geoset->index < rhs->geoset->index ? -1 : 1;
     if (lhs->layer != rhs->layer) return lhs->layer < rhs->layer ? -1 : 1;
     if (lhs->texture != rhs->texture) return (uintptr_t)lhs->texture < (uintptr_t)rhs->texture ? -1 : 1;
+    if (lhs->team != rhs->team) return lhs->team < rhs->team ? -1 : 1;
+    if (lhs->glow != rhs->glow) return lhs->glow < rhs->glow ? -1 : 1;
     if (lhs->unshaded != rhs->unshaded) return lhs->unshaded < rhs->unshaded ? -1 : 1;
     if (lhs->lights != rhs->lights) return lhs->lights < rhs->lights ? -1 : 1;
     return lhs->seq < rhs->seq ? -1 : lhs->seq > rhs->seq;
@@ -335,7 +341,8 @@ static int MDLX_CompareInstanceDraws(void const *a, void const *b) {
 
 static bool MDLX_SameBatch(mdxInstanceDraw_t const *a, mdxInstanceDraw_t const *b) {
     return a->model == b->model && a->geoset == b->geoset && a->layer == b->layer &&
-           a->texture == b->texture && a->unshaded == b->unshaded && a->lights == b->lights;
+           a->texture == b->texture && a->unshaded == b->unshaded && a->lights == b->lights &&
+           a->team == b->team && a->glow == b->glow;
 }
 
 /* Upload the texels written since the last flush. Rows are whole, so the first one may be sent again. */
@@ -381,7 +388,7 @@ static void MDLX_InstanceUpload(void) {
 
 static uint32_t MDLX_BatchHash(mdxInstanceDraw_t const *d) {
     uintptr_t h = (uintptr_t)d->model ^ ((uintptr_t)d->geoset * 2654435761u) ^ ((uintptr_t)d->texture >> 4);
-    h ^= (uintptr_t)d->layer * 2246822519u ^ (uintptr_t)d->unshaded ^ (uintptr_t)(d->lights * 0x9E3779B97F4A7C15ull >> 32);
+    h ^= (uintptr_t)d->layer * 2246822519u ^ (uintptr_t)d->unshaded ^ (uintptr_t)d->team * 40503u ^ (uintptr_t)(d->lights * 0x9E3779B97F4A7C15ull >> 32);
     return (uint32_t)((h ^ (h >> 16)) & (MDX_BATCH_HASH_SLOTS - 1u));
 }
 
@@ -422,7 +429,7 @@ void MDLX_InstanceDraw(uint32_t first, uint32_t record, uint32_t count) {
         return;
     }
     if (!MDLX_ApplyLayerState(&MAKE(mdxLayerState_t, .shader = shader, .model = draw->model, .layer = layer,
-            .layerID = draw->layer, .unshaded = draw->unshaded)))
+            .layerID = draw->layer, .unshaded = draw->unshaded, .team = draw->team, .glow = draw->glow)))
         return;
     if (draw->lights != inst.lights) MDLX_SetLightSet(shader, inst.lights = draw->lights);
     shader->state.uvMatrix = MDLX_LayerUVMatrix(draw->model, layer, 0); /* no texture animation */

@@ -28,7 +28,7 @@ static texture_t *g_textures[R_TEXTURE_ID_BUCKETS];
 
 /* Texture bindings are stable across most adjacent draw submissions. Keep a
    small context-local cache so redundant GLES driver calls can be skipped. */
-#define R_TEXTURE_UNITS 8u
+#define R_TEXTURE_UNITS 16u
 #define R_TEXTURE_TARGETS 4u
 static GLenum r_active_texture = 0;
 static GLuint r_bound_textures[R_TEXTURE_UNITS][R_TEXTURE_TARGETS];

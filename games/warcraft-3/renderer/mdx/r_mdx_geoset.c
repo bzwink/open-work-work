@@ -139,13 +139,11 @@ static mdxTextureAnim_t *MDLX_GetTextureAnimAtIndex(mdxModel_t const *model, uin
  * a flipbook (KMTF) track animate their TEXS index over time (e.g. the menu
  * ocean cycling ocean_h.01..30); without evaluating it the layer is stuck on
  * its static base texture and renders wrong (white). */
-static uint32_t MDLX_EvaluateLayerTextureId(mdxModel_t const *model,
-                                         mdxMaterialLayer_t const *layer,
-                                         uint32_t frame) {
-    uint32_t textureId = layer->textureId;
-    if (layer->flipbook) {
+static uint32_t MDLX_EvaluateTextureId(mdxModel_t const *model, mdxKeyTrack_t const *flipbook, uint32_t textureId,
+                                       uint32_t frame) {
+    if (flipbook) {
         int value = (int)textureId;
-        MDLX_GetModelKeytrackValue(model, layer->flipbook, frame, &value);
+        MDLX_GetModelKeytrackValue(model, flipbook, frame, &value);
         if (value >= 0 && value < model->num_textures) {
             textureId = (uint32_t)value;
         }
@@ -286,6 +284,42 @@ float MDLX_EvaluateLayerAlpha(mdxModel_t const *model, mdxMaterial_t const *mate
     return alpha;
 }
 
+/* The strength of a Reforged layer's emissive map. */
+float MDLX_EvaluateLayerGlow(mdxModel_t const *model, mdxMaterialLayer_t const *layer, uint32_t frame) {
+    float glow = layer->emissive;
+    if (layer->glow) MDLX_GetModelKeytrackValue(model, layer->glow, frame, &glow);
+    return isfinite(glow) ? MAX(glow, 0.0f) : 0.0f;
+}
+
+/* The maps of a Reforged layer beside its colour; every classic layer turns them off. */
+static void MDLX_BindLayerMaps(mdxLayerState_t const *state) {
+    static struct { uint32_t unit, missing; } const binds[MDX_MAP_COUNT] = {
+        [MDX_MAP_NORMAL] = { BZ_NORMAL_UNIT, TEX_PLACEHOLDER },
+        [MDX_MAP_ORM] = { BZ_ORM_UNIT, TEX_PLACEHOLDER },
+        [MDX_MAP_EMISSIVE] = { BZ_EMISSIVE_UNIT, TEX_BLACK },
+        [MDX_MAP_TEAM] = { BZ_TEAM_UNIT, TEX_WHITE },
+    };
+    mdxMaterialLayer_t const *layer = state->layer;
+    modelState_t *shader = &state->shader->state;
+    shader->materialMaps = layer->hd && tr.render_phase != RENDER_PHASE_LIGHTS;
+    if (!shader->materialMaps) return;
+    shader->emissive = state->glow;
+    FOR_LOOP(i, MDX_MAP_COUNT) {
+        uint32_t const id = MDLX_EvaluateTextureId(state->model, layer->frames[i], layer->maps[i], state->frame);
+        mdxTexture_t const *tex = id < (uint32_t)state->model->num_textures ? &state->model->textures[id] : NULL;
+        texture_t const *bound = NULL;
+        if (tex && tex->replaceableID != TEXREPL_NONE && tex->replaceableID != TEXREPL_TEAMCOLOR) {
+            /* A tree's or a cliff's: its colour comes from a classic picture without maps, so it is lit as paint. */
+            if (i == MDX_MAP_ORM) shader->materialMaps = false;
+        } else if (tex) {
+            bound = MDLX_GetTexture(state->model, state->team, id, tex->replaceableID, NULL, 0);
+        }
+        if (i == MDX_MAP_ORM) shader->occlusion = R_MapOcclusion(bound);
+        R_BindTexture(bound ? bound : tr.texture[binds[i].missing], binds[i].unit);
+    }
+    R_ActiveTexture(GL_TEXTURE0);
+}
+
 /* Depth, cull, blend, fog and lighting state of one layer, before its draw. The single and the instanced
  * geoset paths share it so that a batch looks exactly like the draws it replaces. False skips the layer
  * (blended layers in the shadow-map pass). */
@@ -344,6 +378,7 @@ bool MDLX_ApplyLayerState(mdxLayerState_t const *state) {
     }
     MDLX_ApplyLayerFlags(layer);
     shader->state.unshaded = state->unshaded;
+    MDLX_BindLayerMaps(state);
     shader->state.fogEnable = tr.viewDef.fogEnable && !state->additive &&
         !(layer->flags & MODEL_GEO_UNFOGGED) && MDLX_BlendTakesFog(layer->blendMode);
     return true;
@@ -393,11 +428,13 @@ static void MDLX_RenderGeoset(mdxGeosetDraw_t const *geo) {
         mdxMaterialLayer_t const *layer = &material->layers[layerID];
         float const alpha = MDLX_EvaluateLayerAlpha(model, material, layer, geo->frame);
         if (alpha < EPSILON) continue;
-        uint32_t const textureId = MDLX_EvaluateLayerTextureId(model, layer, geo->frame);
+        uint32_t const textureId = MDLX_EvaluateTextureId(model, layer->flipbook, layer->textureId, geo->frame);
         mdxLayerDraw_t draw = {
             .state = { .shader = shader, .model = model, .layer = layer, .layerID = layerID,
                        .translucent = geo->tint.w < 1.0f - EPSILON, .additive = geo->additive,
-                       .unshaded = geo->unshaded || (layer->flags & MODEL_GEO_UNSHADED) },
+                       .unshaded = geo->unshaded || (layer->flags & MODEL_GEO_UNSHADED), .team = geo->team,
+                       .frame = geo->frame,
+                       .glow = layer->hd ? MDLX_EvaluateLayerGlow(model, layer, geo->frame) : 0.0f },
             .geoset = geo->geoset, .color = color, .vao = MDX_GeosetArray(geo->geoset, layer->coordId),
             .texture = MDLX_GetTexture(model, geo->team, textureId, model->textures[textureId].replaceableID, geo->skin,
                                        geo->skin_slot),
@@ -429,6 +466,7 @@ void MDLX_ResetGeosetState(modelProg_t *shader, bool forceUnshaded) {
     R_Call(glCullFace, GL_BACK);
     R_Call(glDepthMask, GL_TRUE);
     shader->state.unshaded = forceUnshaded;
+    shader->state.materialMaps = false;
     shader->state.geosetColor = (vec4_t){ 1.0f, 1.0f, 1.0f, 1.0f };
 }
 

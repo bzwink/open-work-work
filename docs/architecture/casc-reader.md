@@ -2,7 +2,8 @@
 
 `common/casc.c` reads single files out of a local Warcraft III: Reforged install. That game keeps its files in CASC
 storage and no longer in MPQ archives. Nothing in the engine calls the reader yet. It is the first part of an optional
-use of Reforged's art, off by default, for players who own both games.
+use of Reforged's art, off by default, for players who own both games. The second is the
+[format of its models](../games/warcraft-3/reforged-models.md).
 
 It is written for this project and uses zlib alone. It is not CascLib, which the
 [project decisions](../project-decisions.md#scope) rule out.
