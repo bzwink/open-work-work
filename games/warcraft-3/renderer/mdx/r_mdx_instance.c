@@ -261,6 +261,13 @@ bool MDLX_InstanceSubmit(mdxEntityDraw_t const *draw) {
         base = inst.scene_base[index];
         palette = inst.scene_palette[index];
         inst.stats.reused++;
+        /* Fix: particles read the bound pose. The shadow pass bound this one, and others since, so with real-time
+         * shadows a burning ship's flames blew sideways over the sea, along another model's nodes. */
+        if (tr.render_phase == RENDER_PHASE_SOLID && (model->emitters || model->emitters1)) {
+            uint32_t written = palette;
+            MDLX_BindPoseSample(&MAKE(mdxPose_t, .model = model, .transform = draw->transform,
+                                      .frame = entity->frame, .oldframe = entity->oldframe), &written);
+        }
     } else {
         MDLX_InstanceWritePose(draw, &base, &palette);
         inst.scene_epoch[index] = inst.epoch;

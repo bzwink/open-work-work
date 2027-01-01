@@ -2597,9 +2597,11 @@ static void unit_changeangle_policy(edict_t *self, moveAvoidPolicy_t policy, vec
      * attacker's footprint. A point-only field can thread a tower gap that
      * move-time collision rejects, leaving local slide to stall at the obstacle.
      * flow_goal_reached below still hands the real target to the attack behavior
-     * for its authored interaction-range check. */
+     * for its authored interaction-range check. A ship on its way to a unit ashore
+     * is the same: on a point-only field it sailed along the beach for good, as the field ends where no ship fits. */
     float const radius = (unit_routes_to_location(self) || G_ItemWalkActive(self) ||
-        (self->currentmove && (self->currentmove->proc == CAbilityAttack || self->currentmove->proc == CAbilityMove)))
+        (self->currentmove && (self->currentmove->proc == CAbilityAttack || self->currentmove->proc == CAbilityMove ||
+                               (self->currentmove->proc == CAbilityCargoLoad && !unit_is_flying(self)))))
         ? self->collision : 0.0f;
     uint8_t const blocked_flags = M_UnitStaticPathingFlags(self);
 

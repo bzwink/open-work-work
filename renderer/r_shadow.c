@@ -137,6 +137,7 @@ static bool R_EnsureShadowTarget(void) {
 }
 
 void R_ShutdownShadows(void) {
+    R_ShutdownLocalShadows();
     R_ReleaseRenderTexture(tr.rt[RT_DEPTHMAP]);
     tr.rt[RT_DEPTHMAP] = NULL;
     tr.shadow_ready = false;

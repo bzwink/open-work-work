@@ -22,6 +22,8 @@ bool S_CargoLoadNextWalks(edict_t *transport, edict_t *unit);
 
 /* s_cargo_fetch.c: units that wait for a transport to come for them. */
 bool S_CargoAwait(edict_t *unit, edict_t *transport);
+bool S_CargoOthersNearer(edict_t *unit, edict_t *transport);
+bool S_CargoAwaitBehind(edict_t *unit, edict_t *transport); /* the others that wait are in its way */
 bool S_CargoFetchNext(edict_t *transport);
 bool S_CargoFetchLost(edict_t *transport, edict_t *unit);
 

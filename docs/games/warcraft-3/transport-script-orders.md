@@ -62,6 +62,11 @@ A Burrow and an Entangled Gold Mine cannot come. The unit walks in without a fur
 water lets it, walks the rest and is aboard within the hold's range, 200 and both collisions. It gets an `undefend` and no
 `stop`. While the ship lies there the next unit walks in without an event.
 
+Our ship's route is planned for its hull (`unit_changeangle_policy`). On a route for a point, which ends where no ship
+fits, it sailed along the beach for good. Where another ship lies in its place it stops beside it, once it has come no
+nearer along its route for 2 s (`cargo_load_ashore`). A called unit that cannot get past others that wait gives up its
+turn and is called after them (`S_CargoAwaitBehind`); it stayed ashore. None of these three was measured in 1.29.2.
+
 `S_CargoAwait` makes the unit a follower and gives the transport one saved thinker, `cargo_fetch_think`. Whoever follows
 it under `smart` or `board` waits, so there is no list to keep. The Load button gives the same `load` order as a script.
 Before, the unit walked under the Zeppelin, went in with no `stop` and kept its order inside, `board` was refused, and a
@@ -116,7 +121,8 @@ The Adro and Sdro registry rows name `unloadall`, so `unit_issue_point_order` (`
 unload (`cargo_begin_unload_all`, its first unit on the next think) or the move to the point pulled back by Drop's
 range (`cargo_begin_unload_at`, the same as the Drop button's). `cargo_place_unloaded_unit` puts each unit at the
 issued order's point while the transport's current order is `unloadall` (`G_GetIssuedOrderPoint`), else on the
-transport's spot. The Drop button's own placement and flight are not measured; it still flies onto the point. On arrival `cargo_unload_move_arrive` starts the unload
+transport's spot. The Drop button's click sends every selected transport that carries somebody (`drop_selectlocation`);
+only the first one went. The card shows the button when any of them is loaded (`S_CargoButtonShown`). Its own placement and flight are not measured; it still flies onto the point. On arrival `cargo_unload_move_arrive` starts the unload
 without a Stop, whose stand would end the order. `cargo_unload_all` fires each unit's `stop` and stands the
 transport only `Dur` after the last unit.
 

@@ -112,6 +112,7 @@ nav:
     - Runtime Modules and Cvars: architecture/runtime.md
     - UI System: architecture/ui-system.md
     - Sound: architecture/sound.md
+    - Reader for a Reforged Install: architecture/casc-reader.md
     - Fog of War Algorithms: architecture/fog-of-war-algorithms.md
   - Build And Packaging:
     - Website and Downloads: website.md

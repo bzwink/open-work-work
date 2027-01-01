@@ -146,6 +146,14 @@ shaderBindStats_t R_GetShaderBindStats(void);
     "}\n" \
     "#endif\n"
 
+/* The shadows of local lights (r_local_shadow.c), four tiles of one depth texture. */
+#define BZ_LOCAL_SHADOW_LIGHTS 4
+#define BZ_LOCAL_SHADOW_SIZE 512 // texels of a tile's side
+#define BZ_LOCAL_SHADOW_UNIT 6 // texture unit; particles take 3 to 5
+#define BZ_LOCAL_SHADOW_REACH 6.0 // ratio; a light 90 over the ground casts 540 to each side
+#define BZ_LOCAL_SHADOW_NEAR 6.0 // world units under the light
+#define BZ_LOCAL_SHADOW_FAR 1000.0 // world units under the light
+
 typedef enum {
     R_MODEL_LIGHT_OMNI,
     R_MODEL_LIGHT_DIRECT,
@@ -157,6 +165,7 @@ typedef struct rmodellight_s {
     float atten_start, intensity, ambient_intensity;
     RMODELLIGHTTYPE type;
     float cut; /* omni, Enhanced only: share taken off everywhere, so the light ends where it falls to this; 0 never does */
+    float shadow, shadow_strength; /* omni: its tile of the local shadow map + 1, 0 for none, and how dark they are */
 } rModelLight_t;
 
 
@@ -178,9 +187,10 @@ typedef struct terrainLighting_s {
 static inline void R_PackLights(mat4_t *out, rModelLight_t const *lights, vec3_t ambient_add, uint32_t count) {
     FOR_LOOP(i, count) {
         rModelLight_t const *light = &lights[i];
+        bool const omni = light->type == R_MODEL_LIGHT_OMNI;
         out[i] = (mat4_t){ .v = {
             light->pos.x, light->pos.y, light->pos.z, (float)light->type,
-            -light->dir.x, -light->dir.y, -light->dir.z, light->atten_start,
+            omni ? light->shadow : -light->dir.x, omni ? light->shadow_strength : -light->dir.y, -light->dir.z, light->atten_start,
             light->color.x, light->color.y, light->color.z, light->intensity,
             light->ambient.x, light->ambient.y, light->ambient.z, light->cut > 0.0f ? -light->cut : light->ambient_intensity,
         }};

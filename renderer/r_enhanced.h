@@ -123,10 +123,40 @@
     "  float t = clamp(ndl + ENH_WRAP, 0.0, 2.0 * ENH_WRAP);\n" \
     "  return t * t / (4.0 * ENH_WRAP) + max(ndl - ENH_WRAP, 0.0);\n" \
     "}\n" \
+    "#ifdef BZ_LOCAL_SHADOWS\n" \
+    "const float LOCAL_SIZE = " R_GLSL_INT(BZ_LOCAL_SHADOW_SIZE) ".0;\n" \
+    "const float LOCAL_REACH = " BZ_OMNI_STR(BZ_LOCAL_SHADOW_REACH) ";\n" \
+    "const float LOCAL_NEAR = " BZ_OMNI_STR(BZ_LOCAL_SHADOW_NEAR) ";\n" \
+    "const float LOCAL_FAR = " BZ_OMNI_STR(BZ_LOCAL_SHADOW_FAR) ";\n" \
+    "const float LOCAL_DEEPEN = 0.6;\n" /* share of the other light lost beside a full light: its own share alone is faint */ \
+    "const float LOCAL_BIAS = 6.0;\n" /* world units of height; a wall under the light spans that much in a texel */ \
+    /* Light left by the casters between a point and a local light; d is from the point to the light. */ \
+    "float enh_local_shadow(vec3 d, float slot) {\n" \
+    "  if (d.z <= LOCAL_NEAR * 1.5) return 1.0;\n" \
+    "  vec2 q = -d.xy / (d.z * LOCAL_REACH);\n" \
+    "  float edge = max(abs(q.x), abs(q.y));\n" \
+    "  if (edge >= 1.0) return 1.0;\n" \
+    "  vec2 at = (q * 0.5 + 0.5) * LOCAL_SIZE;\n" \
+    "  vec2 tile = vec2(mod(slot, 2.0), floor(slot * 0.5)) * LOCAL_SIZE;\n" \
+    "  vec2 phase = fract(at) - 0.5;\n" \
+    "  float total = 0.0, blocked = 0.0;\n" \
+    "  for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {\n" \
+    "    vec2 o = vec2(float(x), float(y));\n" \
+    "    float w = max(1.0 - dot(o - phase, o - phase) / 2.25, 0.0);\n" \
+    "    vec2 p = clamp(floor(at) + o + 0.5, vec2(0.5), vec2(LOCAL_SIZE - 0.5));\n" \
+    "    float z = texture(u_localShadows, (tile + p) / (2.0 * LOCAL_SIZE)).r * 2.0 - 1.0;\n" \
+    "    float h = 2.0 * LOCAL_FAR * LOCAL_NEAR / (LOCAL_FAR + LOCAL_NEAR - z * (LOCAL_FAR - LOCAL_NEAR));\n" \
+    "    total += w;\n" \
+    "    blocked += w * step(h + LOCAL_BIAS, d.z);\n" \
+    "  }\n" \
+    "  return 1.0 - blocked / total * smoothstep(1.0, 0.85, edge);\n" \
+    "}\n" \
+    "#endif\n" \
     "vec3 enh_lighting(vec3 n, vec3 worldPos, float shadow) {\n" \
     "  float up = n.z * 0.5 + 0.5;\n" \
     "  vec3 sum = vec3(0.0);\n" \
     "  vec3 local = vec3(0.0);\n" \
+    "  float open = 1.0;\n" \
     "  for (int i = 0; i < " R_GLSL_INT(max_lights) "; ++i) {\n" \
     "    if (i >= u_lightCount) break;\n" \
     "    mat4 light = u_lights[i];\n" \
@@ -160,6 +190,13 @@
     /* A negative ambient intensity is the light's cut (rModelLight_t). */ \
     "      float cut = max(-light[3].a, 0.0);\n" \
     "      atten = max(atten - cut, 0.0) / (1.0 - cut);\n" \
+    "#ifdef BZ_LOCAL_SHADOWS\n" \
+    "      if (light[1].x > 0.5 && atten > 0.0) {\n" \
+    "        float shade = (1.0 - enh_local_shadow(delta, light[1].x - 1.0)) * light[1].y;\n" \
+    "        open *= 1.0 - LOCAL_DEEPEN * shade * sqrt(atten);\n" \
+    "        atten *= 1.0 - shade;\n" \
+    "      }\n" \
+    "#endif\n" \
     "      direct = max(light[2].rgb, 0.0);\n" \
     "      lobe = enh_wrap(dot(n, delta) / max(dist, ENH_TINY));\n" \
     "    } else {\n" \
@@ -169,7 +206,7 @@
     "    if (type == ENH_LIGHT_OMNI) local += direct * lobe * atten;\n" \
     "  }\n" \
     "  vec3 lit = enh_knee(sum, ENH_KNEE_START, ENH_KNEE_RANGE);\n" \
-    "  return lit * lit + ENH_LOCAL * enh_knee(local, 0.5, 0.5);\n" \
+    "  return (lit * lit + ENH_LOCAL * enh_knee(local, 0.5, 0.5)) * open;\n" \
     "}\n" \
     "vec3 enh_tone(vec3 c) {\n" \
     "  float luminance = dot(c, ENH_LUMINANCE);\n" \

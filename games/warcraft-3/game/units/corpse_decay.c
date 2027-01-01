@@ -221,6 +221,11 @@ void G_SuspendDecay(edict_t *corpse, bool suspend) {
  * and the corpse still shown, 85 s after a Footman's death and right after an exploded one's (undefend-events.j,
  * #3199); a trigger that removes the corpse in it leaves the free to RemoveUnit's queue. */
 static void unit_decay_gone(edict_t *self) {
+    /* An exploded body is due in the frame of its kill, ahead of the triggers: freed then, its death reached none. */
+    if (level.vm && G_HasPendingDeathEvent(self)) {
+        self->wait = FRAMETIME / 1000.0f;
+        return;
+    }
     uint32_t const serial = self->serial;
     if (G_RemoveLeaveToggles(self)) G_RunEventsNow();
     if (self->inuse && self->serial == serial && !G_IsDeferredFree(self)) G_FreeEdict(self);

@@ -81,6 +81,7 @@ static shadowMode_t test_shadow_mode = SHADOWS_CLASSIC;
 static int shadow_passes;
 shadowMode_t R_ShadowMode(void) { return test_shadow_mode; }
 void R_RenderShadowMap(void) { shadow_passes++; tr.shadow_ready = true; }
+void R_RenderLocalShadows(void) {}
 
 /* Another GL owner, the editor's UI (ed_gl.c), binds its own program and textures between two views of one frame.
  * A second model view that trusted the binding caches drew with the UI's program: a model a few pixels tall in the

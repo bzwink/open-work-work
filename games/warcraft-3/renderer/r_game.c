@@ -1763,9 +1763,12 @@ static void R_W3CollectGlowLights(void) {
     }
 }
 
+static bool scene_lights_early; /* collected before the view's first pass, for their shadows */
+
 /* Pre-collect active omni lights for the current world view before terrain draws: eliminates the 1-frame lag
  * and prevents ground glow from snapping off when a tower's mesh leaves the frustum while its light still reaches. */
 static void R_W3CollectSceneLights(void) {
+    if (scene_lights_early) { scene_lights_early = false; return; }
     MDLX_SceneLightsBeginView();
     FOR_LOOP(i, tr.viewDef.num_entities) {
         renderEntity_t const *ent = tr.viewDef.entities + i;
@@ -1793,6 +1796,12 @@ static void R_W3CollectSceneLights(void) {
         }
     }
     if (tr.scene.mode == LIGHTING_ENHANCED && atoi(ri.CvarString("r_glow_lights", "0"))) R_W3CollectGlowLights();
+}
+
+void R_W3CollectSceneLightsEarly(void) {
+    scene_lights_early = false;
+    R_W3CollectSceneLights();
+    scene_lights_early = true;
 }
 
 void R_SetSplatLighting(vec3_t const *origin, float radius) {

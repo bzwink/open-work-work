@@ -260,6 +260,7 @@ typedef struct defaultState_s {
     mat4_t lights[BZ_TERRAIN_LIGHT_MAX];
     int texture;
     int shadowmap;
+    int localShadows;
     int fogOfWar;
     bool fogEnable;
     vec3_t fogColor;
@@ -305,6 +306,7 @@ typedef struct modelState_s {
     mat3_t normalMatrix;
     int texture;
     int shadowmap;
+    int localShadows;
     int fogOfWar;
     vec4_t geosetColor;
     float boundary; /* BoundaryObject's weight, R_W3BoundaryObject: 1 draws this entity black where visible. -1 - weight
@@ -390,6 +392,9 @@ struct render_globals {
     render_phase_t render_phase;    /* current whole-scene pass (solid / shadow-map / alpha); read by game renderers */
     bool shadow_ready;              /* RT_DEPTHMAP holds this world view's casters: receivers sample it until the
                                      * view ends (R_RenderFrameNative clears it; portraits and UI never see it) */
+    bool local_casting;             /* the depth pass draws for a local light, r_local_shadow.c */
+    vec3_t local_caster;            /* where that light is */
+    float local_reach;              /* how far it lights */
     sceneLight_t scene;             /* this view's lighting mode, eye and sun (R_SetSceneLight); game renderers copy
                                      * it into the programs they own */
     rect_t view_image;              /* the last world view's camera image (its viewport before RDF_FILL_SCISSOR
@@ -536,6 +541,11 @@ typedef struct {
 } cursorMatte_t;
 bool R_CursorMatteCrop(cursorMatte_t const *matte, cursorImage_t *out);
 bool R_CaptureCursor(cursorImage_t *out);
+void R_RenderLocalShadows(void); /* r_local_shadow.c, in the game's renderer */
+void R_ShutdownLocalShadows(void);
+mat4_t R_LocalShadowMatrix(vec3_t const *at); /* the view of a light there */
+bool R_LocalShadowMisses(renderEntity_t const *entity); /* too far from that light to cast a shadow */
+bool R_LocalShadowSource(renderEntity_t const *entity); /* the light being drawn for comes from this entity */
 bool R_BeginScaledView(viewDef_t const *view);
 void R_EndScaledView(viewDef_t const *view);
 void R_ShutdownRenderScale(void);

@@ -162,6 +162,19 @@ emitters within 128 units into one omni light. A model that has a light of its o
   stock torches of Enhanced lighting too. Classic lighting is unchanged.
 - `r_flicker 1` lets warm lights waver. It is off by default.
 
+## Fire shadows
+
+`r_fire_shadows 1` lets the four strongest local lights near the middle of the view cast shadows, with Enhanced
+lighting and `r_unit_shadows 2` (`games/warcraft-3/renderer/r_local_shadow.c`). It is off by default. `r_glow_lights 1`
+adds the fires and spells whose model has no light.
+
+- Each light looks straight down with a very wide view into a 512 texel tile of one depth texture. `enh_local_shadow`
+  reads it. What stands level with the light or above casts nothing.
+- Only draws a casting light reaches use the shader that reads the shadows (`R_SelectFireShader`). In the shared shader
+  it cost every pixel, also with the setting off.
+- A light keeps its tile from frame to frame, and its shadows fade in and out over a quarter of a second.
+- `R_LocalShadowMisses` skips models beyond the light's reach, `R_LocalShadowSource` the model the light comes from.
+
 ## Known Pitfalls
 
 - Do not put MDX model handles on `viewDef` as the lighting contract. They are WC3 sampling
