@@ -250,7 +250,7 @@ TEST(menu_options_layout, a_change_on_a_control_sets_its_cvar) {
                 if (want->items[k].value == (int32_t)want->fallback) T_STREQ(title ? title->Text : "", menu->Menu.Items[k].text);
             }
         } else if (want->kind <= OPT_UNCHECK) {
-            /* "Select up to 24 units at once" writes 12 or 24, every other checkbox 0 or 1. */
+            /* "Select up to 24 units" writes 12 or 24, every other checkbox 0 or 1. */
             int32_t const plain[] = { want->kind != OPT_CHECK, want->kind == OPT_CHECK };
             T_ASSERT(!!(control->ui_flags & UIFLAG_CHECKED) == OptionsCheck_Ticked(want, want->fallback));
             FOR_LOOP(click, 2) {

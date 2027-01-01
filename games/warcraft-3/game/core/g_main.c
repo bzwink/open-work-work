@@ -32,6 +32,7 @@
 #include "hud/hover_label.h"
 #include "hud/mine_workers.h"
 #include "player/ally_plans.h"
+#include "player/autocast_pref.h"
 #include "player/camera_prefs.h"
 #include "player/player_machine.h"
 #include "player/player_state.h"
@@ -2106,6 +2107,7 @@ void G_RunFrame(void) {
     G_RunClients();
 
     G_PerfMark(G_PERF_ENTITIES);
+    G_SwitchAutocastsOn();
     G_RunEntityFrame();
     G_DrainPausedResultEvents(); /* a death trigger here may end the game and pause, as the scripts above may */
     M_RunFacings(); /* #1493: the drawn facing follows this tick's gameplay facing */

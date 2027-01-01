@@ -20,6 +20,7 @@
  */
 #include "g_local.h"
 #include "core/machine.h"
+#include "player/autocast_pref.h"
 #include "hud/hud_local.h"
 #include "player/ally_plans.h"
 #include "player/camera_prefs.h"
@@ -269,6 +270,7 @@ void G_ForgetMachine(uint32_t machine) {
     G_SetCustomKeys(machine, NULL);
     G_ForgetFormation(machine);
     G_ForgetCreepCamps(machine);
+    G_ForgetAutocastPref(machine);
     hud.modern &= ~(1u << machine);
 }
 

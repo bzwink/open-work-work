@@ -188,6 +188,25 @@ normal autocast setter. Map-object `UnitAbilities` overrides merge `uabi`,
 unit IDs. This lets a map-authored default active ability take effect on the
 custom unit without changing the stock row.
 
+## Switched on from the start
+
+Beyond 1.29.2, off until a player chooses it: "Auto-cast starts on" on the Options page Interface
+(`cl_autocast_on`, `CVAR_USERINFO`). In 1.29.2 a worker's Repair, a user's Moon Well and a Hero's arrows wait for a
+right-click on every new unit. With the option `G_SwitchAutocastsOn` (`player/autocast_pref.c`) looks at the player's
+units once a second and switches on the automatic ability of each that has none on. So it covers a unit however it came
+by the ability: made, learned, researched, or loaded with a save.
+
+- A unit has one automatic ability at a time. Its type's default comes first, then those of its list in their order,
+  those a script added and a Hero's skills.
+- What the player's right-click or an off order switched off stays off (`AI_AUTOCAST_LEFT_OFF`, a bit of the saved
+  `aiflags`; the save format is the same). Saves from before the bit don't know, so there those come on once.
+- Kaboom! (`Asds`) and Unstable Concoction (`Auco`) give up the unit that casts them and are left out. So are illusions
+  and unfinished buildings.
+- No on order is published, so a map's triggers hear nothing of it.
+- Computer players' units are as before. Turning the option off leaves the units as they are.
+
+Tests: `games/warcraft-3/game/tests/t_autocast_pref.c`.
+
 ## Command-card toggle
 
 A command button can expose an optional secondary command through `gameCommandButton_t.alternate`. The WC3 HUD serializes it in the command frame's `text` field; `alternate_active` maps to `UIFLAG_ALTERNATE_ACTIVE`, and the card adds the moving yellow border ([sprite](ui-button-particles.md)). The green frame is for [what the unit does now](command-card-layout.md#the-lit-button).
