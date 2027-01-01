@@ -156,6 +156,7 @@ typedef struct rmodellight_s {
     vec3_t pos, dir, color, ambient;
     float atten_start, intensity, ambient_intensity;
     RMODELLIGHTTYPE type;
+    float cut; /* omni, Enhanced only: share taken off everywhere, so the light ends where it falls to this; 0 never does */
 } rModelLight_t;
 
 
@@ -181,7 +182,7 @@ static inline void R_PackLights(mat4_t *out, rModelLight_t const *lights, vec3_t
             light->pos.x, light->pos.y, light->pos.z, (float)light->type,
             -light->dir.x, -light->dir.y, -light->dir.z, light->atten_start,
             light->color.x, light->color.y, light->color.z, light->intensity,
-            light->ambient.x, light->ambient.y, light->ambient.z, light->ambient_intensity,
+            light->ambient.x, light->ambient.y, light->ambient.z, light->cut > 0.0f ? -light->cut : light->ambient_intensity,
         }};
     }
     if (count > 0) {
@@ -199,7 +200,7 @@ static inline void R_PackModelLighting(mat4_t *out, modelLighting_t const *in) {
 static inline float R_OmniLightShare(rModelLight_t const *light, vec3_t const *point) {
     vec3_t const d = Vector3_sub(&light->pos, point);
     float const share = (float)BZ_OMNI_GAIN * light->intensity * light->atten_start * light->atten_start;
-    return MIN(1.0f, share / MAX(Vector3_lengthsq(&d), 1.0f));
+    return MAX(MIN(1.0f, share / MAX(Vector3_lengthsq(&d), 1.0f)) - light->cut, 0.0f) / (1.0f - light->cut);
 }
 
 /* Peak omni-light share anywhere inside an axis-aligned terrain chunk box. */
@@ -216,7 +217,7 @@ static inline float R_OmniLightBoxShare(rModelLight_t const *light, box3_t const
 static inline float R_OmniLightReachRadius(rModelLight_t const *light, float min_share) {
     float const numer = (float)BZ_OMNI_GAIN * light->intensity * light->atten_start * light->atten_start;
     if (numer <= 0.0f) return 0.0f;
-    return sqrtf(numer / MAX(min_share, 0.0001f));
+    return sqrtf(numer / MAX(MAX(min_share, light->cut), 0.0001f));
 }
 
 static inline environLight_t R_EnvironLightFromModel(rModelLight_t const *in) {

@@ -1,6 +1,7 @@
 #include "r_cursor_mode.h"
 #include "games/warcraft-3/common/area_preview.h"
 #include "renderer/r_async.h"
+#include "renderer/r_emit.h"
 #include "renderer/r_game.h"
 #include "games/warcraft-3/common/wc3_coords.h"
 #include "games/warcraft-3/common/effect_rotation.h"
@@ -1683,6 +1684,20 @@ static void R_W3GetViewEntityMatrix(renderEntity_t const *entity, mat4_t *matrix
 
 #define WC3_SCENE_LIGHT_MAX_REACH 2048.0f // world units; caps frustum pad for off-screen omni lights reaching onscreen ground
 
+#define WC3_FLICKER 0.16f // most a flame's light leaves its mean
+
+/* Firelight wavers (r_flicker): warm lights only, so magic and lamps of other colours stay steady. The waves shift
+ * with the place, so two torches never beat together and a flying fireball's light changes smoothly. */
+static void R_W3Flicker(rModelLight_t *light) {
+    static float const speed[3] = { 5.3f, 11.7f, 23.9f }, part[3] = { 0.45f, 0.35f, 0.2f };
+    float const seconds = (tr.viewDef.time % 3600000u) * 0.001f, place = light->pos.x * 0.013f + light->pos.y * 0.017f;
+    float wave = 0.0f;
+    if (light->color.x < 1.4f * light->color.z || light->color.x < light->color.y) return;
+    if (tr.scene.mode != LIGHTING_ENHANCED || !atoi(ri.CvarString("r_flicker", "0"))) return;
+    FOR_LOOP(i, 3) wave += part[i] * sinf(seconds * speed[i] + place * (float)(i + 1));
+    light->intensity *= 1.0f + WC3_FLICKER * wave;
+}
+
 /* Evaluate a model's active omni lights without running its full skeleton: bind only the light nodes' parent
  * chains and frustum-test each light by its attenuation reach so off-edge towers still light visible ground (#2799). */
 static void R_W3CollectModelOmniLights(renderEntity_t const *entity, mdxModel_t const *mdx, mat4_t const *transform) {
@@ -1710,9 +1725,42 @@ static void R_W3CollectModelOmniLights(renderEntity_t const *entity, mdxModel_t 
             sphere3_t const sphere = { .center = eval.pos, .radius = reach };
             if (!Frustum_ContainsSphere(&tr.viewDef.frustum, &sphere)) continue;
         }
+        R_W3Flicker(&eval);
         MDLX_SceneLightsAdd(&eval, 1);
     }
     MDLX_PopEntityAnimationTime(&scope);
+}
+
+#define WC3_GLOW_LIGHTS 256 // glowing emitters of one view
+#define WC3_GLOW_MERGE 128.0f // world units; the emitters of one fire are one light
+#define WC3_GLOW_GAIN 0.15f // intensity per root of flux: a missile's 1000 gives 4, a burning building's 30000 the cap
+#define WC3_GLOW_MIN 1.0f // intensity; fainter sparkles light nothing worth a light slot, and up to twice this one fades in
+#define WC3_GLOW_MAX 14.0f // intensity; a fire lights its own surroundings and leaves the night around them
+#define WC3_GLOW_CUT 0.08f // share; ends the strongest near 540 units: each light costs the pixels and models it reaches
+#define WC3_GLOW_TINT 1.35f // exponent; the mean of a flame's texture is paler than the flame looks
+#define WC3_GLOW_LIFT 90.0f // world units; stock lights hang about this far over the ground, a lower one only skims it
+#define WC3_GLOW_START 65.0f // world units; under the 80 of stock lights, as these come in crowds
+
+/* Enhanced lighting: fires, missiles and spells whose model has no light of its own light the world by what their
+ * additive particles show. Stock models that have both set the scale, missiles under torches under big fires. */
+static void R_W3CollectGlowLights(void) {
+    static particleGlow_t glows[WC3_GLOW_LIGHTS];
+    uint32_t const count = R_MergeGlows(glows, R_ParticleGlows(glows, WC3_GLOW_LIGHTS), WC3_GLOW_MERGE);
+    FOR_LOOP(i, count) {
+        particleGlow_t *glow = &glows[i];
+        FOR_LOOP(c, 3) (&glow->color.x)[c] = powf((&glow->color.x)[c], WC3_GLOW_TINT);
+        rModelLight_t light = {
+            .pos = { glow->pos.x, glow->pos.y, glow->pos.z + WC3_GLOW_LIFT }, .color = glow->color,
+            .atten_start = WC3_GLOW_START, .type = R_MODEL_LIGHT_OMNI,
+            .cut = WC3_GLOW_CUT,
+            .intensity = MIN(WC3_GLOW_GAIN * sqrtf(glow->flux), WC3_GLOW_MAX),
+        };
+        sphere3_t const sphere = { .center = light.pos, .radius = R_OmniLightReachRadius(&light, MDLX_TERRAIN_LIGHT_SHARE) };
+        light.intensity = MIN(light.intensity, 2.0f * (light.intensity - WC3_GLOW_MIN));
+        if (light.intensity <= 0.0f || !Frustum_ContainsSphere(&tr.viewDef.frustum, &sphere)) continue;
+        R_W3Flicker(&light);
+        MDLX_SceneLightsAdd(&light, 1);
+    }
 }
 
 /* Pre-collect active omni lights for the current world view before terrain draws: eliminates the 1-frame lag
@@ -1744,6 +1792,7 @@ static void R_W3CollectSceneLights(void) {
             }
         }
     }
+    if (tr.scene.mode == LIGHTING_ENHANCED && atoi(ri.CvarString("r_glow_lights", "0"))) R_W3CollectGlowLights();
 }
 
 void R_SetSplatLighting(vec3_t const *origin, float radius) {

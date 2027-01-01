@@ -37,6 +37,7 @@ typedef struct mdxInstanceDraw_s {
     bool unshaded;
     float boundary; /* R_W3BoundaryObject: the record's second texel carries it to v_boundary */
     vec4_t color;
+    uint64_t lights; /* MDLX_SceneLightSet */
 } mdxInstanceDraw_t;
 
 /* Per-view crowd state, owned by the WC3 world view (R_DrawWorld .. R_DrawAlphaSurfaces). */
@@ -58,6 +59,7 @@ static struct {
     mdxInstanceDraw_t *draws;
     uint32_t *draw_next; /* per-draw singly linked list within its batch, same capacity as draws */
     uint32_t ndraws, draw_capacity, seq;
+    uint64_t lights; /* the set the shader holds */
     uint32_t textures[MDX_INSTANCE_TEXTURES], rows[MDX_INSTANCE_TEXTURES], current, max_rows;
     uint32_t unpack; /* pixel-unpack buffer the texels go through */
     mdxInstanceStats_t stats;
@@ -220,8 +222,8 @@ static bool MDLX_InstanceQueue(mdxInstanceDraw_t const *draw) {
 }
 
 /* Queue an entity's layers for this pass, or return false for the single-draw path. Opaque instance tint
- * only (a translucent instance moves opaque layers to the alpha pass), world lighting only (no scene light within
- * reach, #1421), and the scene's own model (terrain-fitted replacements are map-owned meshes). */
+ * only (a translucent instance moves opaque layers to the alpha pass) and the scene's own model (terrain-fitted
+ * replacements are map-owned meshes). Scene lights within reach (#1421) split batches: MDLX_SceneLightSet. */
 bool MDLX_InstanceSubmit(mdxEntityDraw_t const *draw) {
     renderEntity_t const *entity = draw->entity;
     mdxModel_t const *model = draw->model;
@@ -231,7 +233,7 @@ bool MDLX_InstanceSubmit(mdxEntityDraw_t const *draw) {
 
     if (!inst.active || !model->instanced || color.a != 255 || (entity->flags & RF_ADDITIVE) ||
         (entity->flags & (RF_NO_FOGOFWAR | RF_PORTRAIT_LIGHTING)) ||
-        !draw->scene->model || draw->scene->model->mdx != model || MDLX_SceneLightsReach(draw->transform) ||
+        !draw->scene->model || draw->scene->model->mdx != model ||
         (index = MDLX_SceneIndex(draw->scene)) == UINT32_MAX)
         return false;
     if (inst.ndraws && inst.phase != tr.render_phase) MDLX_InstanceFlush();
@@ -269,6 +271,7 @@ bool MDLX_InstanceSubmit(mdxEntityDraw_t const *draw) {
     texture_t const *skin = MDLX_EntitySkin(entity, model, &skin_slot);
     bool const force_unshaded = (entity->flags & RF_NO_LIGHTING) != 0;
     float const boundary = R_W3BoundaryObject(entity);
+    uint64_t const lights = tr.render_phase == RENDER_PHASE_LIGHTS ? 0 : MDLX_SceneLightSet(draw->transform);
     vec4_t const tint = { BYTE2FLOAT(color.r), BYTE2FLOAT(color.g), BYTE2FLOAT(color.b), 1.0f };
     FOR_EACH_LIST(mdxGeoset_t, geoset, model->geosets) {
         mdxMaterial_t const *material = MDLX_GetMaterialAtIndex(geoset, model);
@@ -294,9 +297,10 @@ bool MDLX_InstanceSubmit(mdxEntityDraw_t const *draw) {
             }
             if (alpha < EPSILON) continue;
             mdxTexture_t const *modeltex = &model->textures[layer->textureId];
+            bool const unshaded = force_unshaded || (layer->flags & MODEL_GEO_UNSHADED);
             if (!MDLX_InstanceQueue(&MAKE(mdxInstanceDraw_t, .model = model, .geoset = geoset,
                     .material = material, .layer = layerID, .base = base, .palette = palette, .seq = inst.seq++,
-                    .unshaded = force_unshaded || (layer->flags & MODEL_GEO_UNSHADED), .boundary = boundary,
+                    .unshaded = unshaded, .boundary = boundary, .lights = unshaded ? 0 : lights,
                     .texture = MDLX_GetTexture(model, TEAM_INDEX(entity->team), layer->textureId,
                                                modeltex->replaceableID, skin, skin_slot),
                     .color = { geoset_color.x, geoset_color.y, geoset_color.z, geoset_color.w * alpha })))
@@ -318,12 +322,13 @@ static int MDLX_CompareInstanceDraws(void const *a, void const *b) {
     if (lhs->layer != rhs->layer) return lhs->layer < rhs->layer ? -1 : 1;
     if (lhs->texture != rhs->texture) return (uintptr_t)lhs->texture < (uintptr_t)rhs->texture ? -1 : 1;
     if (lhs->unshaded != rhs->unshaded) return lhs->unshaded < rhs->unshaded ? -1 : 1;
+    if (lhs->lights != rhs->lights) return lhs->lights < rhs->lights ? -1 : 1;
     return lhs->seq < rhs->seq ? -1 : lhs->seq > rhs->seq;
 }
 
 static bool MDLX_SameBatch(mdxInstanceDraw_t const *a, mdxInstanceDraw_t const *b) {
     return a->model == b->model && a->geoset == b->geoset && a->layer == b->layer &&
-           a->texture == b->texture && a->unshaded == b->unshaded;
+           a->texture == b->texture && a->unshaded == b->unshaded && a->lights == b->lights;
 }
 
 /* Upload the texels written since the last flush. Rows are whole, so the first one may be sent again. */
@@ -369,7 +374,7 @@ static void MDLX_InstanceUpload(void) {
 
 static uint32_t MDLX_BatchHash(mdxInstanceDraw_t const *d) {
     uintptr_t h = (uintptr_t)d->model ^ ((uintptr_t)d->geoset * 2654435761u) ^ ((uintptr_t)d->texture >> 4);
-    h ^= (uintptr_t)d->layer * 2246822519u ^ (uintptr_t)d->unshaded;
+    h ^= (uintptr_t)d->layer * 2246822519u ^ (uintptr_t)d->unshaded ^ (uintptr_t)(d->lights * 0x9E3779B97F4A7C15ull >> 32);
     return (uint32_t)((h ^ (h >> 16)) & (MDX_BATCH_HASH_SLOTS - 1u));
 }
 
@@ -393,7 +398,7 @@ void MDLX_InstanceUploadRecords(void) {
     MDLX_InstanceUpload(); /* leaves inst.textures[inst.current] bound on MDX_INSTANCE_TEXTURE_UNIT */
     shader = R_ModelShaderInstanced();
     MDLX_SetViewState(shader);
-    MDLX_SetLighting(shader, NULL);
+    MDLX_SetLightSet(shader, inst.lights = 0);
     shader->state.geosetColor = (vec4_t){ 1.0f, 1.0f, 1.0f, 1.0f };
 }
 
@@ -412,6 +417,7 @@ void MDLX_InstanceDraw(uint32_t first, uint32_t record, uint32_t count) {
     if (!MDLX_ApplyLayerState(&MAKE(mdxLayerState_t, .shader = shader, .model = draw->model, .layer = layer,
             .layerID = draw->layer, .unshaded = draw->unshaded)))
         return;
+    if (draw->lights != inst.lights) MDLX_SetLightSet(shader, inst.lights = draw->lights);
     shader->state.uvMatrix = MDLX_LayerUVMatrix(draw->model, layer, 0); /* no texture animation */
     shader->state.firstBoneLookupIndex = (float)draw->geoset->palette_ofs;
     shader->state.manyGroups = draw->geoset->num_matrixGroupSizes > 1;

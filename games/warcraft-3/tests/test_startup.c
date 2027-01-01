@@ -140,6 +140,14 @@ TEST(commands, renderer_profile_is_registered_and_not_archived) {
     Cvar_EndConfig();
 }
 
+TEST(commands, particle_lights_are_opt_in) {
+    test_commands_setup();
+    Cvar_Init();
+    T_STREQ(Cvar_String("r_glow_lights", NULL), "0");
+    T_STREQ(Cvar_String("r_flicker", NULL), "0");
+    Cvar_EndConfig();
+}
+
 /* The in-game Options dialog's Video and Image Quality rows are game-authored controls: the client edits only cvars their
  * owner offered to such UI (CVAR_UI), so each of them carries the flag (docs/video-and-graphics-options.md). */
 TEST(commands, video_and_graphics_options_cvars_are_offered_to_ui) {

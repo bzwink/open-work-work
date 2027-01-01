@@ -124,9 +124,9 @@ when the emitter crossed the frustum edge, and adjacent groups starved each othe
 Models take them too (#1421): 1.29.2 lights Sheep Tag's crates, fence and tower warm at night beside the bolts and
 torches, where ours stayed grey. After the day/night light and its own light nodes, `MDLX_SetLighting` gives a world
 model the last view's lights nearest its origin that light it by at least `MDLX_MODEL_LIGHT_SHARE` (0.02, by
-`R_OmniLightShare`, the shader's falloff in C), skipping its own light again. An instanced batch has no per-model
-lights, so `MDLX_InstanceSubmit` draws a model such a light reaches one by one (`MDLX_SceneLightsReach`). How many
-lights retail gives one model, and whether a model with lights of its own also takes its neighbours', is not measured.
+`R_OmniLightShare`, the shader's falloff in C), skipping its own light again. Instanced batches are split by the lights
+that reach their models (`MDLX_SceneLightSet`), so units round one fire still draw together. How many lights retail
+gives one model, and whether a model with lights of its own also takes its neighbours', is not measured.
 
 An omni light's share, in Classic and Enhanced alike (`BZ_OMNI_ATTEN_GLSL` in `renderer/r_enhanced.h`), is
 
@@ -139,6 +139,24 @@ Stand, so its KLAI (30 at 333, 0 at 833, the next key past the sequence) is read
 The gain 0.39 equals AttenuationStart / AttenuationEnd (80 / 200) of the one light measured; every stock light we
 checked has those values, so the two rules are not told apart yet. The old falloff, 1 / (d / 64 + 1)^2 without the
 intensity's reach, lit Sheep Tag's ground 2.5 times as far out.
+
+## Particle lights
+
+With Enhanced lighting, `r_glow_lights 1` turns on particle lights. They [default to off](../design/guidelines/additions-are-opt-out.md)
+because the contributor measured 6–7 ms of extra GPU time per frame in a 140-unit battle on an M2 Max at 2560×1440.
+`commands.particle_lights_are_opt_in` checks both switches. Recycled particles drop both their glow and unshaded
+flags (`mdx_ui.a_recycled_particle_forgets_both_lighting_flags`). Most stock fires, missiles and spells have additive particles
+and no light node, so they lit nothing. `R_ParticleGlows` (`renderer/r_particles.c`) adds up the living additive
+particles of each emitter from size, opacity, colour and the mean colour of their texture. `R_W3CollectGlowLights` merges
+emitters within 128 units into one omni light. A model that has a light of its own is left out.
+
+- Emitters join by id and by where they stand (`R_MergeGlows`), so the same ones share a light in every frame.
+- Water gives no light, though its spray is additive too: `MDLX_IsWaterEmitter` tells it by the names of the stock files.
+- The light follows the particles, so a missile's light flies with it and a blast fades out with its last sparks.
+- `rModelLight_t.cut` ends such a light near 540 units. Each one costs the pixels and the models it reaches.
+- `enh_lighting` adds local lights again over the knee (`ENH_LOCAL`), or daylight would hide them. This brightens the
+  stock torches of Enhanced lighting too. Classic lighting is unchanged.
+- `r_flicker 1` lets warm lights waver. It is off by default.
 
 ## Known Pitfalls
 

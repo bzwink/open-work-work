@@ -875,6 +875,18 @@ static void MDLX_BakePickMotion(mdxModel_t *model) {
     }
 }
 
+/* The spray of waterfalls and fountains is additive too, and would light the rocks around them like fire. Nothing in a file
+ * says what a particle shows, so go by the names of the stock models and textures; spells of water still give light. */
+static bool MDLX_IsWaterEmitter(mdxModel_t const *model, mdxParticleEmitter_t const *emitter) {
+    static char const *const models[] = { "Waterfall", "Fountain", "Geyser", "Shoreline", "RisingWater", "WaterSpawn" };
+    static char const *const textures[] = { "WaterWake", "Shoreline", "Foam", "Water\\Water0" };
+    FOR_LOOP(i, sizeof(models) / sizeof(*models)) if (strcasestr(model->info.name, models[i])) return true;
+    if (!model->textures || emitter->TextureID >= (uint32_t)model->num_textures) return false;
+    FOR_LOOP(i, sizeof(textures) / sizeof(*textures))
+        if (strcasestr(model->textures[emitter->TextureID].path, textures[i])) return true;
+    return false;
+}
+
 void MDLX_PrepareInstancing(mdxModel_t *model) {
     uint32_t ofs = 0, index = 0;
     bool ok = model->geosets && !model->lights && !model->ribbons;
@@ -941,6 +953,7 @@ void MDLX_PrepareInstancing(mdxModel_t *model) {
     if (model->textures) FOR_LOOP(i, model->num_textures) {
         if (model->textures[i].replaceableID == 11) { model->has_replaceable_11 = true; break; }
     }
+    FOR_EACH_LIST(mdxParticleEmitter_t, emitter, model->emitters) emitter->water = MDLX_IsWaterEmitter(model, emitter);
     MDLX_BakePickMotion(model);
     model->flags_baked = true;
     model->palette_size = ofs;

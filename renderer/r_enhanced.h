@@ -103,6 +103,7 @@
     "const float ENH_KEY_CONTRAST = 1.5;\n" /* N.L exponent around flat ground: sun-facing brighter, grazing darker */ \
     "const float ENH_KNEE_START = 0.85;\n" /* display light sum where Classic's clip becomes a shoulder */ \
     "const float ENH_KNEE_RANGE = 0.4;\n" /* headroom (asymptote 1.25): flat 1.0 -> 0.96, sun-facing 1.5 -> 1.10 */ \
+    "const float ENH_LOCAL = 1.2;\n" /* linear light a full local light adds over the knee: seen by day, too */ \
     "const float ENH_EXPOSURE = 1.0;\n" /* linear gain; keeps night and shade where the light model put them */ \
     "const float ENH_DESATURATE = 0.12;\n" /* share of a bright pixel's colour replaced by its luminance */ \
     "const float ENH_DESATURATE_FULL = 0.25;\n" /* linear luminance where it is reached (0.5 on screen) */ \
@@ -125,6 +126,7 @@
     "vec3 enh_lighting(vec3 n, vec3 worldPos, float shadow) {\n" \
     "  float up = n.z * 0.5 + 0.5;\n" \
     "  vec3 sum = vec3(0.0);\n" \
+    "  vec3 local = vec3(0.0);\n" \
     "  for (int i = 0; i < " R_GLSL_INT(max_lights) "; ++i) {\n" \
     "    if (i >= u_lightCount) break;\n" \
     "    mat4 light = u_lights[i];\n" \
@@ -155,15 +157,19 @@
     "      float dist = length(delta);\n" \
     /* The falloff carries the intensity, so the colour goes in unscaled. */ \
     "      atten = " BZ_OMNI_ATTEN_GLSL("dist * dist") ";\n" \
+    /* A negative ambient intensity is the light's cut (rModelLight_t). */ \
+    "      float cut = max(-light[3].a, 0.0);\n" \
+    "      atten = max(atten - cut, 0.0) / (1.0 - cut);\n" \
     "      direct = max(light[2].rgb, 0.0);\n" \
     "      lobe = enh_wrap(dot(n, delta) / max(dist, ENH_TINY));\n" \
     "    } else {\n" \
     "      fill += direct * mix(ENH_GROUND, 1.0, up);\n" \
     "    }\n" \
     "    sum += (fill + direct * lobe) * atten;\n" \
+    "    if (type == ENH_LIGHT_OMNI) local += direct * lobe * atten;\n" \
     "  }\n" \
     "  vec3 lit = enh_knee(sum, ENH_KNEE_START, ENH_KNEE_RANGE);\n" \
-    "  return lit * lit;\n" \
+    "  return lit * lit + ENH_LOCAL * enh_knee(local, 0.5, 0.5);\n" \
     "}\n" \
     "vec3 enh_tone(vec3 c) {\n" \
     "  float luminance = dot(c, ENH_LUMINANCE);\n" \
