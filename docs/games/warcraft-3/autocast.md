@@ -190,7 +190,7 @@ custom unit without changing the stock row.
 
 ## Switched on from the start
 
-Beyond 1.29.2, off until a player chooses it: "Automatic abilities start switched on" on the Options page Interface
+Beyond 1.29.2, off until a player chooses it: "Auto-cast starts on" on the Options page Interface
 (`cl_autocast_on`, `CVAR_USERINFO`). In 1.29.2 a worker's Repair, a user's Moon Well and a Hero's arrows wait for a
 right-click on every new unit. With the option `G_SwitchAutocastsOn` (`player/autocast_pref.c`) looks at the player's
 units once a second and switches on the automatic ability of each that has none on. So it covers a unit however it came

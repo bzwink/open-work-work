@@ -1,5 +1,5 @@
 #ifdef BZ_TESTS
-/* "Automatic abilities start switched on" (player/autocast_pref.c, cl_autocast_on): off, a user's units wait for the
+/* "Auto-cast starts on" (player/autocast_pref.c, cl_autocast_on): off, a user's units wait for the
  * right-click as in 1.29.2; on, each has its automatic ability on until the player switches it off, and a save keeps
  * that. See docs/games/warcraft-3/autocast.md#switched-on-from-the-start. */
 #include "test.h"

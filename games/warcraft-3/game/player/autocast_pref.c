@@ -1,4 +1,4 @@
-/* autocast_pref.c: "Automatic abilities start switched on", beyond 1.29.2 and off until a player chooses it. There a
+/* autocast_pref.c: "Auto-cast starts on", beyond 1.29.2 and off until a player chooses it. There a
  * worker's Repair, a Moon Well's Replenish and a Hero's arrows wait for a right-click on every new unit. With the option
  * the game switches on what a unit can cast by itself, whenever it came by it: made, learned, researched or loaded with a
  * save. The choice is kept by machine (core/machine.h) and never saved, as the client sends it before each begin. */

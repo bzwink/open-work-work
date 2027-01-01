@@ -1,7 +1,7 @@
 #ifndef PLAYER_AUTOCAST_PREF_H
 #define PLAYER_AUTOCAST_PREF_H
 
-/* "Automatic abilities start switched on" (player/autocast_pref.c, "userinfo cl_autocast_on";
+/* "Auto-cast starts on" (player/autocast_pref.c, "userinfo cl_autocast_on";
  * docs/games/warcraft-3/autocast.md#switched-on-from-the-start). */
 
 #include "g_local.h"

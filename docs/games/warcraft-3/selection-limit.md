@@ -9,7 +9,7 @@ what the host allows (owner's decision of 2026-12-19, #2966):
 | 24 | 12 | 12 |
 | 12 | either | 12, as everybody |
 
-The player's choice is "Select up to 24 units at once" on the Options page Interface. It is `CVAR_USERINFO`: the client
+The player's choice is "Select up to 24 units" on the Options page Interface. It is `CVAR_USERINFO`: the client
 tells the game before `begin` and again when it changes, in a game too (`G_SetSelectionLimit` in
 `games/warcraft-3/game/player/selection_prefs.c`). Before, only the host's value counted. A guest's own did nothing,
 and a player who wanted 12 had to set both cvars at the console.

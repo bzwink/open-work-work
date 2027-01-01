@@ -51,9 +51,9 @@ static optionsLine_t const interface_lines[] = {
     OPT_LINE(OPTC_REFORGED_COLORS, OPTF_BESIDE),
     { OPTL_HEADING, "Selecting and casting:" },
     OPT_LINE(OPTC_SELECT_24, 0),
+    OPT_LINE(OPTC_AUTOCAST_ON, OPTF_BESIDE),
     OPT_LINE(OPTC_BOX_ARMY, 0),
     OPT_LINE(OPTC_QUICK_CAST, 0),
-    OPT_LINE(OPTC_AUTOCAST_ON, 0),
 };
 /* Multiplayer: what becomes of a LAN game without its host (docs/architecture/host-migration.md), what allies see of
  * each other's plans (docs/games/warcraft-3/ally-plans.md) and whose chat is shown (docs/games/warcraft-3/chat.md). */
