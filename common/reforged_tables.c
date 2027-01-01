@@ -183,3 +183,99 @@ string_t Reforged_JoinTable(cstring_t slk, cstring_t looks) {
     free(t);
     return out;
 }
+
+/* A spoken line's name and its file, both in the text of the list they were read from. */
+typedef struct { tableSpan_t name, path; } tablePath_t;
+typedef struct { tablePath_t *at; uint32_t count, max; } tablePaths_t;
+typedef struct { uint32_t x, y; bool cell; tableSpan_t value; } tableCell_t;
+
+static int Path_Compare(void const *a, void const *b) {
+    tableSpan_t const *l = &((tablePath_t const *)a)->name, *r = &((tablePath_t const *)b)->name;
+    int const order = strncasecmp(l->at, r->at, MIN(l->len, r->len));
+    return order ? order : (int)l->len - (int)r->len;
+}
+
+/* One record of a SYLK table. `at` keeps its place from the record before, as either coordinate may be left out. */
+static void Table_Read(tableSpan_t line, tableCell_t *at) {
+    cstring_t const end = line.at + line.len;
+    at->cell = false;
+    if (line.len < 2 || (line.at[0] != 'C' && line.at[0] != 'F')) return;
+    for (cstring_t f = line.at + 2; f < end; f++) {
+        if (*f == 'X') at->x = (uint32_t)atoi(f + 1);
+        if (*f == 'Y') at->y = (uint32_t)atoi(f + 1);
+        if (*f == 'K' && line.at[0] == 'C' && f + 1 < end && f[1] == '"') {
+            cstring_t const close = memchr(f + 2, '"', (size_t)(end - f - 2));
+            at->cell = close != NULL;
+            if (close) at->value = (tableSpan_t){ f + 2, (uint32_t)(close - f - 2) };
+            return;
+        }
+        while (f < end && *f != ';') f++;
+    }
+}
+
+static bool Span_Is(tableSpan_t span, cstring_t text) {
+    return span.len == strlen(text) && !strncasecmp(span.at, text, span.len);
+}
+
+static void Paths_Read(tablePaths_t *paths, cstring_t list) {
+    uint32_t name = 0, path = 0, row = 0;
+    tableCell_t cell = { .x = 1, .y = 1 };
+    tableSpan_t last = { 0 };
+    for (cstring_t p = list; *p;) {
+        Table_Read(Text_Line(&p), &cell);
+        if (!cell.cell) continue;
+        if (cell.y == 1) {
+            if (Span_Is(cell.value, "DialogueLabel")) name = cell.x;
+            if (Span_Is(cell.value, "Filepath")) path = cell.x;
+        } else if (cell.x == name) last = cell.value, row = cell.y;
+        else if (cell.x == path && row == cell.y) {
+            if (paths->count == paths->max) {
+                paths->max = MAX(1024, paths->max * 2);
+                paths->at = realloc(paths->at, paths->max * sizeof(*paths->at));
+                if (!paths->at) abort();
+            }
+            paths->at[paths->count++] = (tablePath_t){ last, cell.value };
+        }
+    }
+}
+
+/* "MaievYes1,MaievYes2" with the path of each. */
+static void Paths_Put(tablePaths_t const *paths, tableText_t *out, tableSpan_t names) {
+    cstring_t const end = names.at + names.len;
+    for (cstring_t s = names.at; s < end;) {
+        cstring_t const comma = memchr(s, ',', (size_t)(end - s));
+        tablePath_t const key = { .name = { s, (uint32_t)((comma ? comma : end) - s) } };
+        tablePath_t const *found = paths->count ?
+            bsearch(&key, paths->at, paths->count, sizeof(key), Path_Compare) : NULL;
+        tableSpan_t const put = found ? found->path : key.name;
+        FOR_LOOP(i, put.len) Text_Add(out, put.at[i] == '/' ? "\\" : put.at + i, 1);
+        if (comma) Text_Add(out, ",", 1);
+        s += key.name.len + 1;
+    }
+}
+
+/* Fix: 2976 of the 3894 files of Reforged's UnitAckSounds.slk are bare names, "MaievYes1", whose paths stand in its
+ * tables of spoken lines beside the text and the face's movement. Nothing read those, so most units gave no reply. */
+string_t Reforged_JoinPaths(cstring_t slk, cstring_t const *lists, uint32_t count) {
+    tablePaths_t paths = { 0 };
+    tableText_t out = { 0 };
+    tableCell_t cell = { .x = 1, .y = 1 };
+    uint32_t files = 0;
+    FOR_LOOP(i, count) Paths_Read(&paths, lists[i]);
+    if (paths.count) qsort(paths.at, paths.count, sizeof(*paths.at), Path_Compare);
+    Text_Add(&out, "", 0);
+    for (cstring_t p = slk; *p;) {
+        tableSpan_t const line = Text_Line(&p);
+        Table_Read(line, &cell);
+        if (cell.cell && cell.y == 1 && Span_Is(cell.value, "FileNames")) files = cell.x;
+        if (cell.cell && cell.y > 1 && cell.x == files) {
+            cstring_t const rest = cell.value.at + cell.value.len;
+            Text_Add(&out, line.at, (size_t)(cell.value.at - line.at));
+            Paths_Put(&paths, &out, cell.value);
+            Text_Add(&out, rest, (size_t)(line.at + line.len - rest));
+        } else Text_Add(&out, line.at, line.len);
+        Text_Add(&out, "\n", 1);
+    }
+    free(paths.at);
+    return out.text;
+}

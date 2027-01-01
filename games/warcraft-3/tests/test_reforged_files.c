@@ -29,6 +29,21 @@ TEST(reforged_files, a_table_gets_its_looks_back_as_columns) {
     free(table);
 }
 
+/* Maiev had no reply: a reply's row names its files without their folders, which the tables of spoken lines have. */
+TEST(reforged_files, a_units_replies_get_their_paths) {
+    cstring_t const lists[] = {
+        "ID;P\nC;X1;Y1;K\"DialogueLabel\"\nC;X2;K\"Filepath\"\nC;X1;Y2;K\"OtherYes1\"\nC;X2;K\"Units/Other/OtherYes1.flac\"\nE\n",
+        "ID;P\r\nC;X1;Y1;K\"DialogueLabel\"\r\nC;X2;K\"Filepath\"\r\nC;X1;Y2;K\"_\"\r\nC;Y3;K\"MaievYes2\"\r\nC;X2;K\"Units/Maiev/MaievYes2.flac\"\r\n"
+        "C;X1;Y4;K\"maievyes1\"\r\nC;X2;K\"Units/Maiev/MaievYes1.flac\"\r\nE\r\n",
+    };
+    string_t out = Reforged_JoinPaths("ID;P\nC;X1;Y1;K\"SoundName\"\nC;X3;K\"FileNames\"\nC;X1;Y2;K\"MaievYes1\"\n"
+        "C;X3;K\"MaievYes1,MaievYes2,MaievYes\"\nC;X1;Y3;K\"Ship\"\nC;X3;K\"Units\\Ship\\What1.flac\"\nC;X4;K127\nE\n", lists, 2);
+    T_STREQ(out, "ID;P\nC;X1;Y1;K\"SoundName\"\nC;X3;K\"FileNames\"\nC;X1;Y2;K\"MaievYes1\"\n"
+        "C;X3;K\"Units\\Maiev\\MaievYes1.flac,Units\\Maiev\\MaievYes2.flac,MaievYes\"\nC;X1;Y3;K\"Ship\"\n"
+        "C;X3;K\"Units\\Ship\\What1.flac\"\nC;X4;K127\nE\n");
+    free(out);
+}
+
 TEST(reforged_files, a_prefixed_name_gives_the_classic_one) {
     PATHSTR name;
     T_ASSERT(Reforged_ClassicName("_hd\\Textures\\Footman.tif", name, sizeof(name)));

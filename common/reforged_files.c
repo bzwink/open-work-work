@@ -257,6 +257,22 @@ static struct { cstring_t name, looks; } const reforged_looks[] = {
     { "Units\\CampaignUnitStrings.txt", "Units\\UnitSkinStrings.txt" },
 };
 
+/* The tables of spoken lines, one for each race and the creeps. */
+static string_t Reforged_JoinSpeech(cstring_t slk) {
+    static cstring_t const races[] = { "Creeps", "Demon", "Human", "Naga", "NightElf", "Orc", "Undead" };
+    string_t lists[sizeof(races) / sizeof(*races)];
+    uint32_t count = 0;
+    FOR_LOOP(i, sizeof(races) / sizeof(*races)) {
+        PATHSTR name;
+        snprintf(name, sizeof(name), "UI\\SoundInfo\\Dialogue%sBase.slk", races[i]);
+        if ((lists[count] = Reforged_ReadText(REFORGED_BASE, name))) count++;
+        else fprintf(stderr, "Reforged files: no %s, its units give no replies\n", name);
+    }
+    string_t const out = Reforged_JoinPaths(slk, (cstring_t const *)lists, count);
+    FOR_LOOP(i, count) free(lists[i]);
+    return out;
+}
+
 static handle_t Reforged_OpenTable(cstring_t place, cstring_t name, cstring_t ext) {
     handle_t file = NULL;
     string_t text = Reforged_ReadText(place, name), looks = NULL, made = NULL;
@@ -269,6 +285,8 @@ static handle_t Reforged_OpenTable(cstring_t place, cstring_t name, cstring_t ex
         if (!looks) fprintf(stderr, "Reforged files: no %s for %s\n", reforged_looks[i].looks, name);
     }
     if (table && looks) made = Reforged_JoinTable(text, looks);
+    else if (!strcasecmp(name, "UI\\SoundInfo\\UnitAckSounds.slk") || !strcasecmp(name, "UI\\SoundInfo\\AnimSounds.slk"))
+        made = Reforged_JoinSpeech(text);
     else if (!strcasecmp(ext, ".txt")) {
         if (looks) {
             size_t const len = strlen(text), more = strlen(looks);
