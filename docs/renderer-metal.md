@@ -29,6 +29,7 @@ later call Metal directly.
 | `r_metal_hdr.m` | [HDR output](renderer-backend.md#hdr-output) |
 | `r_metal_state.m` | Blend, depth, cull and scissor state, `glGet*` |
 | `r_metal_program.m`, `r_metal_glsl.m` | Programs and uniforms; GLSL to Metal |
+| `r_metal_upscale.m` | [MetalFX](video-and-graphics-options.md#post-processing) for `r_upscale 2` |
 
 ## Shaders
 

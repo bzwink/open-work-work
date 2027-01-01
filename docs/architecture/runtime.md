@@ -314,7 +314,7 @@ All cvars registered in `Cvar_Init()`:
 | `r_particles` | `"2"` | CVAR_ARCHIVE | Rate emitters keep a quarter (`0` low), half (`1` medium) or all (`2` high) of their particles; burst (squirt) emitters always fire whole |
 | `r_anisotropy` | `"1"` | CVAR_ARCHIVE | Anisotropic texture filtering, `1` off up to `16` (the driver's maximum); applies at once to every cached texture |
 | `r_render_scale` | `"100"` | CVAR_ARCHIVE | 3D view resolution in percent (50 to 100); the UI stays at the drawable's size |
-| `r_upscale` | `"0"` | CVAR_ARCHIVE | How a reduced render scale reaches the screen: `0` bilinear, `1` AMD FSR 1 EASU ([post-processing](../video-and-graphics-options.md#post-processing)) |
+| `r_upscale` | `"0"` | CVAR_ARCHIVE | How a reduced render scale reaches the screen: `0` bilinear, `1` AMD FSR 1 EASU, `2` Apple MetalFX, or FSR 1 where there is none ([post-processing](../video-and-graphics-options.md#post-processing)) |
 | `r_sharpen` | `"0"` | CVAR_ARCHIVE | FSR 1 RCAS sharpening of the 3D view, `0` off to `100` strongest |
 | `r_fxaa` | `"0"` | CVAR_ARCHIVE | FXAA on the 3D view |
 | `r_gamma` | `"1"` | CVAR_ARCHIVE | Display gamma over the whole frame, UI included; above 1 brighter (clamped to 0.5..3) |

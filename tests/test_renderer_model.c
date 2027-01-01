@@ -3717,6 +3717,22 @@ TEST(renderer_post, plan_orders_passes_and_ends_at_the_drawable_size) {
     T_EQ(pass[0], R_POST_RCAS);
 }
 
+/* Mode 2 runs in the same slot as EASU, which also handles its fallback. A typo must not enable an upscaler. */
+TEST(renderer_post, metalfx_only_runs_for_a_requested_upscale) {
+    size2_t const half = { 960, 540 }, full = { 1920, 1080 };
+    postPass_t pass[R_POST_MAX_PASSES];
+    size2_t out[R_POST_MAX_PASSES];
+    T_EQ(R_PostPlan((postSettings_t){ .upscale = 2 }, full, full, pass, out), 0);
+    T_EQ(R_PostPlan((postSettings_t){ .upscale = 2 }, half, full, pass, out), 1);
+    T_EQ(pass[0], R_POST_EASU);
+    T_EQ(out[0].width, full.width);
+    T_EQ(R_PostPlan((postSettings_t){ .upscale = 3 }, half, full, pass, out), 0);
+    T_EQ(R_PostPlan((postSettings_t){ .upscale = 2, .fxaa = true, .sharpen = 50 }, half, full, pass, out), 3);
+    T_EQ(pass[0], R_POST_FXAA);
+    T_EQ(pass[1], R_POST_EASU);
+    T_EQ(pass[2], R_POST_RCAS);
+}
+
 TEST(renderer_model, frame_emission_rejects_nonfinite_rates) {
     uint32_t count = 0;
     float accum = 0.5f;

@@ -485,7 +485,7 @@ $(eval $(call unity_lib_schema,$(JASS_LIB),$(SHARED_LIB),jass,$(WC3_JASS_DIR),,$
 $(eval $(call src_lib_schema,$(SHEET_LIB),,sheet,$(CFLAGS),$(WC3_SHEET_DIR)/parser.c $(WC3_SHEET_DIR)/sheet.c,))
 include renderer/hdr.mk
 include renderer/metal/metal.mk
-$(eval $(call unity_lib_schema,$(RENDERER_LIB),$(SHARED_LIB) $(FONT_HEADER) $(HDR_BINDINGS) $(SHEET_LIB) $(METAL_OBJS),renderer,renderer $(WC3_DIR)/renderer,! -name r_hdr_wayland.c,$(WC3_CFLAGS) $(HDR_CFLAGS),common/mpq.c renderer/r_hdr_wayland.c,$(RENDERER_SHARED_LIBS) -lsheet $(HDR_LIBS) $(METAL_LIBS)))
+$(eval $(call unity_lib_schema,$(RENDERER_LIB),$(SHARED_LIB) $(FONT_HEADER) $(HDR_BINDINGS) $(SHEET_LIB) $(METAL_OBJS),renderer,renderer $(WC3_DIR)/renderer,! -name r_hdr_wayland.c,$(WC3_CFLAGS) $(HDR_CFLAGS) $(METAL_CFLAGS),common/mpq.c renderer/r_hdr_wayland.c,$(RENDERER_SHARED_LIBS) -lsheet $(HDR_LIBS) $(METAL_LIBS)))
 # Test-only helpers can be unguarded. Only libgame-wc3-test below includes game/tests/.
 WC3_NO_GAME_TESTS := ! -path '*/game/tests/*'
 GAME_DEPS := $(WC3_SC2API_BUILD_CONFIG) $(SHARED_LIB) $(JASS_LIB) $(SHEET_LIB)

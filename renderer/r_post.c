@@ -28,6 +28,9 @@
 #include "renderer/r_post.h"
 #include "r_hdr_display.h"
 #include "r_hdr_tone.h"
+#ifdef BZ_METALFX
+#include "metal/r_metal_upscale.h"
+#endif
 
 #define R_POST_GAMMA_MIN 0.5f // r_gamma; darkest the frame may be made, a gamma curve's useful lower end
 #define R_POST_GAMMA_MAX 3.0f // r_gamma; brightest, past which every colour washes out to white
@@ -317,6 +320,22 @@ static postSettings_t R_PostSettings(void) {
     return (postSettings_t){ R_PostCvar("r_fxaa", "0") != 0, R_PostCvar("r_upscale", "0"), MIN(100, R_PostCvar("r_sharpen", "0")) };
 }
 
+#define R_POST_METALFX_SHARPEN 0.3f // of r_sharpen; more shows a checkered grain, this looks as sharp as FSR 1 with all
+
+static float R_PostSharpness(float percent) {
+    return exp2f(-R_POST_SHARPEN_STOPS * (100 - MAX(1, percent)) / 99.0f);
+}
+
+/* Apple's upscaler in the place of EASU; its result lands in `target`. */
+static bool R_PostMetalUpscale(postTarget_t *target, GLuint src, size2_t size) {
+#ifdef BZ_METALFX
+    return R_PostTarget(target, size, tr.hdr) && R_MetalUpscale(src, target->tex);
+#else
+    (void)target, (void)src, (void)size;
+    return false;
+#endif
+}
+
 /* Bring the offscreen 3D view to the drawable through the passes R_PostPlan picks; false when none applies, so the
  * caller blits as before. The last pass keeps to the view's clip rectangle; the UI is drawn after it. */
 bool R_PostComposite(postComposite_t const *in) {
@@ -332,16 +351,22 @@ bool R_PostComposite(postComposite_t const *in) {
     if (!n || !R_PostLoad()) return false;
     FOR_LOOP(i, n) snprintf(text + strlen(text), sizeof(text) - strlen(text), "%s ", names[pass[i]]);
     if (strcmp(text, post.chain)) fprintf(stderr, "Post: %s%ux%u -> %ux%u\n", text, in->size.width, in->size.height, in->native.width, in->native.height), snprintf(post.chain, sizeof(post.chain), "%s", text);
-    post.rcas.state.sharpness = exp2f(-R_POST_SHARPEN_STOPS * (100 - MAX(1, set.sharpen)) / 99.0f);
+    post.rcas.state.sharpness = R_PostSharpness(set.sharpen);
     FOR_LOOP(i, n) {
         bool const last = i == n - 1;
         postTarget_t *const target = &post.pass[i % (R_POST_MAX_PASSES - 1)];
+        bool const apple = pass[i] == R_POST_EASU && set.upscale == 2 && R_PostMetalUpscale(target, src, sizes[i]);
+        if (apple) {
+            src = target->tex, size = sizes[i];
+            post.rcas.state.sharpness = R_PostSharpness(set.sharpen * R_POST_METALFX_SHARPEN); /* it sharpens itself */
+            if (!last) continue;
+        }
         if (!last && !R_PostTarget(target, sizes[i], tr.hdr)) return false;
         R_Call(glBindFramebuffer, GL_FRAMEBUFFER, last ? in->drawable : target->fbo);
         R_Call(glViewport, 0, 0, sizes[i].width, sizes[i].height);
         if (last) R_SetupScissor(&in->clip);
         else R_Call(glDisable, GL_SCISSOR_TEST);
-        R_PostDraw(progs[pass[i]], src, size);
+        R_PostDraw(apple ? &post.copy : progs[pass[i]], src, size);
         if (!last) src = target->tex, size = sizes[i];
     }
     return true;
