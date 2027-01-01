@@ -6,6 +6,28 @@
 #include "test.h"
 #include "common/mpq.h"
 #include "common/reforged_files.h"
+#include "common/reforged_tables.h"
+
+/* The reader of an INI file takes a section's last word on a key, so the variant must come after the plain one. */
+TEST(reforged_files, a_text_keeps_the_hd_variant_and_drops_the_others) {
+    string_t const text = Reforged_PlainText("\xEF\xBB\xBF[hfoo]\r\nmodelScale:hd=1.1\r\nmodelScale=1\r\nfile:sd=old\r\n"
+                                             "file=new\r\n// note=1\r\n[hpea]\r\nfile=peon\r\n");
+    T_STREQ(text, "[hfoo]\nmodelScale=1\nfile=new\nmodelScale=1.1\n[hpea]\nfile=peon\n");
+    free(text);
+}
+
+TEST(reforged_files, a_table_gets_its_looks_back_as_columns) {
+    string_t const table = Reforged_JoinTable(
+        "ID;PWXL;N;E\nC;X1;Y1;K\"unitID\"\nC;X2;K\"sort\"\nC;X1;Y2;K\"hfoo\"\nC;X2;K3\nC;X1;Y3;K\"hpea\"\nE\n",
+        "[hpea]\nfile=units\\peasant\nsort:hd=9\n[zzzz]\nfile=nobody\n[hfoo]\nvertR=10,20\n[");
+    T_NOT_NULL(strstr(table, "C;X3;Y1;K\"file\"\n"));
+    T_NOT_NULL(strstr(table, "C;X3;Y3;K\"units\\peasant\"\n"));
+    T_NOT_NULL(strstr(table, "C;X2;Y3;K\"9\"\n"));
+    T_NOT_NULL(strstr(table, "K\"vertR01\"\n"));
+    T_NOT_NULL(strstr(table, "C;X5;Y2;K\"20\"\n"));
+    T_NULL(strstr(table, "nobody"));
+    free(table);
+}
 
 TEST(reforged_files, a_prefixed_name_gives_the_classic_one) {
     PATHSTR name;
@@ -69,6 +91,17 @@ TEST(reforged_files, off_leaves_every_file_classic) {
     T_ASSERT(!Reforged_Active());
     T_NULL(Reforged_OpenFile("_hd\\Units\\Human\\Footman\\Footman.mdx"));
     T_NULL(Reforged_OpenFile("_hd\\Textures\\Footman.tif"));
+}
+
+/* Only a map of Reforged's campaign may get its tables, and not while the setting is off. */
+TEST(reforged_files, a_classic_map_reads_classic_tables) {
+    Reforged_SetMap("Maps\\Campaign\\Human02.w3m");
+    T_NULL(Reforged_OpenData("Units\\UnitBalance.slk"));
+    T_NULL(Reforged_OpenMissing("Units\\Human\\New.mdx"));
+    Reforged_SetMap("Campaign\\Reforged\\ROC\\Human02.w3x");
+    T_NULL(Reforged_OpenData("Units\\UnitBalance.slk"));
+    T_NULL(Reforged_OpenData("Campaign\\Reforged\\ROC\\Human02.w3x"));
+    Reforged_SetMap("");
 }
 
 TEST(reforged_files, bytes_in_memory_read_as_a_file) {

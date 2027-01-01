@@ -155,4 +155,47 @@ TEST(wc3_reforged_hud, each_player_has_a_choice_of_their_own) {
     rfh_end();
     host->client = kept[0], guest->client = kept[1];
 }
+
+static gtimer_t rfh_timers[2];
+
+TEST(wc3_reforged_hud, a_leaderboard_below_a_timer_dialog_keeps_its_width) {
+    FRAMEDEF root = { .Type = FT_SIMPLEFRAME }, backdrop = { .Type = FT_BACKDROP }, title = { .Type = FT_STRING };
+    FRAMEDEF container = { .Type = FT_SIMPLEFRAME }, timer = { .Type = FT_FRAME, .Height = 0.03f };
+    LeaderBoard_t const old_board = hud.leaderboard;
+    TimerDialog_t const old_timer = hud.timer_dialog;
+    timerdialog_t *dialogs[2];
+    leaderboard_t *board;
+
+    rfh_begin();
+    T_ASSERT(run_test_jass("function main takes nothing returns nothing\nendfunction\n"));
+    G_SetClientConnected(&g_edicts[0], true);
+    level.started = level.scriptsStarted = true;
+    UI_LoadHudCorner();
+    UI_LoadHudMultiboard();
+    hud.leaderboard = (LeaderBoard_t){ .Leaderboard = &root, .LeaderboardBackdrop = &backdrop,
+                                       .LeaderboardTitle = &title, .LeaderboardListContainer = &container };
+    hud.timer_dialog.TimerDialog = &timer;
+    T_NOT_NULL(board = G_AllocLeaderboard());
+    G_SetPlayerLeaderboard(game.clients[0].ps.number, board);
+    FOR_LOOP(i, 2) {
+        rfh_timers[i] = (gtimer_t){ .remaining = 600u * 1000u * TIMER_TICKS_PER_MS, .running = true };
+        T_NOT_NULL(dialogs[i] = G_AllocTimerDialog(&rfh_timers[i]));
+        G_SetTimerDialogVisible(dialogs[i], NULL, true);
+    }
+    G_SetLeaderboardDisplayed(board, NULL, true);
+    G_SetTimerDialogVisible(dialogs[0], NULL, false); /* lays the board out below the other dialog */
+
+    FOR_LOOP(on, 2) {
+        hud.reforged = on ? 1u : 0u;
+        level.leaderboard_dirty_clients = 1u;
+        globals.RunFrame();
+        /* Anchored on both sides it is cut to the dialog row, on the right alone it is as wide as it is. */
+        T_EQ(root.Points.x[FPP_MIN].used != 0, !on);
+        T_ASSERT(root.Points.x[FPP_MAX].used);
+    }
+    FOR_LOOP(i, 2) G_FreeTimerDialog(dialogs[i]);
+    hud.leaderboard = old_board;
+    hud.timer_dialog = old_timer;
+    rfh_end();
+}
 #endif

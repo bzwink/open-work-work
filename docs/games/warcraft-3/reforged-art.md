@@ -1,9 +1,9 @@
-# Reforged Art
+# Reforged Art and Campaign
 
-An option beyond 1.29.2. With `fs_reforged 1` the game draws the world with the models and textures of the
-player's own Warcraft III: Reforged install: units, buildings, trees, doodads, ground, cliffs and water, and the
-panels of the HUD. It is off by default, and off changes nothing: no Reforged file is looked
-up. The classic data is still needed for everything else.
+An option beyond 1.29.2. With `fs_reforged 1` the game draws the world with the models and textures of the player's
+own Warcraft III: Reforged install: units, buildings, trees, doodads, ground, cliffs and water, and the panels of
+the HUD. The campaign screen then starts Reforged's own missions. It is off by default, and off changes nothing: no
+Reforged file is looked up. The classic data is still needed for everything else.
 
 The install is only read. No file of it is cached or downloaded, and none may be committed.
 
@@ -38,9 +38,10 @@ caves and other things in a cliff name the cliff's picture in one of two folders
 A map's own model or picture comes before Reforged's, as its author meant it.
 
 Only the renderer asks for Reforged's files. It writes the prefix `_hd\` before the name (`R_ReforgedModelName`,
-`MDLX_NameReforgedTexture`, `renderer/r_art.c`), and `FS_OpenReforgedFile` answers such a name. The server reads models too, for the length
-of an animation and the time of a blow, and it gets the classic file. The rules, a save and a network game are therefore
-the same with the option on or off, and two players may differ in it.
+`MDLX_NameReforgedTexture`, `renderer/r_art.c`), and `FS_OpenReforgedFile` answers such a name. The server reads
+models too, for the length of an animation and the time of a blow, and it gets the classic file. On a classic map
+the rules, a save and a network game are therefore the same with the option on or off, and two players may differ
+in it.
 
 ## Animation times
 
@@ -92,20 +93,66 @@ The game writes the HUD for every player, so it has to know who draws which art.
 the game keeps it by machine (`UI_ClientReforgedHud`). A classic guest of a Reforged host sees the classic HUD. So does a
 player whose install is missing.
 
+1.29.2 cuts a leaderboard below a timer dialog to the dialog's width. Reforged's missions count what is left in its
+title, so with this HUD it keeps its own (`AnchorLeaderboard`).
+
 The bars around a cutscene stay classic: Reforged's `*-cinematic-border` is one square picture of a whole frame, where
 the classic file is a strip of a border's eight pieces.
 
+## The campaign
+
+`UI_MissionMap` turns `Maps\Campaign\Human01.w3m` into `Campaign\Reforged\ROC\Human01.w3x`, and
+`Maps\FrozenThrone\Campaign\` into `Campaign\Reforged\TFT\`. Where the install has no such map, the classic mission
+is played and the log says so. The maps name their own successors.
+
+While a map under `Campaign\` runs, and only then, the classic names of tables and scripts give Reforged's files
+(`Reforged_SetMap`, `Reforged_OpenData`), because these maps were written for them. A model or picture that the
+classic data lacks comes from Reforged too (`Reforged_OpenMissing`). On every other map the rules stay classic. The
+tables of sounds stay classic here as well: Reforged's name Ogg Vorbis and FLAC files, which the game does not read
+yet.
+
+Reforged took the looks out of its tables. `UnitUI.slk` has no model, scale or shadow; `UnitSkin.txt` has them, a
+section for each unit, with variants such as `modelScale:hd`. `common/reforged_tables.c` makes them columns again,
+so that every reader of a table finds the classic shape. The `hd` variant wins.
+
+Texts that only Reforged's `GlobalStrings.fdf` has, such as Human 2's goals, come from there (`G_ReforgedString`).
+The classic list stays in use for everything else. Cues for a speaker's face, `[Angry type=tt v1=1.0]`, are cut out
+of the subtitles (`G_StripFaceCues`).
+
+A mission's game data set picks the balance tables below `_balance`.
+
+## Natives the campaign calls
+
+A native the engine lacks ends the script thread that called it. These are in
+`games/warcraft-3/game/api/api_reforged_campaign.inc`.
+
+| Native | Here |
+|---|---|
+| `SetDialogueSpeakerNameKey`, `SetDialogueTextKey` and their getters | Kept with the sound |
+| `SetPlayerHandicapDamage` | Scales all damage of the player's units. Which damage Reforged scales is not measured |
+| `SaveGameCheckpoint` | Saves the game |
+| `BlzCameraSetupApplyForceDurationSmooth` | Moves the camera in the given time with the usual easing |
+| `CreateMinimapIcon`, `-OnUnit`, `-AtLoc` | A ping of 5 seconds, no lasting icon |
+| Sounds and music | Reforged's recordings are Ogg Vorbis or FLAC, so the classic one of the name plays; a line that only Reforged has is silent |
+| `BlzCreateDestructable…WithSkinPitchRoll…` | Without tilt, colour and skin |
+| `SetSoundFacialAnimation…`, `CameraSetDepthOfFieldScale`, `CameraSetFocalDistance`, `BlzShowUnitTeamGlow`, command button effects and events | Nothing, said once in the log |
+
 ## What differs from Reforged
 
-- The menus, the loading screen, the quest log and the campaign are the classic ones. The HUD is laid out as in 1.29.2.
+- The menus, the loading screen and the quest log are the classic ones. The HUD is laid out as in 1.29.2.
 - Water does not mirror the scene.
 - PopcornFX effects are the classic effects or missing.
+- Faces do not move with the voice, there is no depth of field, and buttons are not highlighted where a mission explains
+  them.
+- Ambient light is the classic day and night light, not Reforged's light maps.
+- The texts of Reforged's missions are English, whatever the language of the game.
 - Attack animations keep the classic pace.
 
 ## Checks
 
-`reforged_files.*` (commands), `reforged_times.*` (renderer-model) and `wc3_reforged_hud.*` (wc3-engine) run without an
-install. Pictures need one:
+`reforged_files.*` (commands), `menu_reforged_mission.*` (menu), `wc3_reforged_campaign.*`, `wc3_w3i_v39.*`,
+`reforged_times.*` (renderer-model) and `wc3_reforged_hud.*` (wc3-engine) run without an install. Pictures need
+one:
 
 ```sh
 python3 tools/oww.py shot 'Maps\Campaign\Human02.w3m' --size 1280x720 -- +set fs_reforged 1 +set r_lighting 1
