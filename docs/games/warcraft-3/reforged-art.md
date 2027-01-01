@@ -5,7 +5,8 @@ own Warcraft III: Reforged install: units, buildings, trees, doodads, ground, cl
 the HUD. The campaign screen then starts Reforged's own missions. It is off by default, and off changes nothing: no
 Reforged file is looked up. The classic data is still needed for everything else.
 
-The install is only read. No file of it is cached or downloaded, and none may be committed.
+The install is only read. No file of it is cached or downloaded, and none may be committed. A movie is the one thing
+written out, to temporary files that go when it ends, as a classic movie inside an archive is.
 
 ## The setting
 
@@ -29,6 +30,7 @@ The art is made for `r_lighting 1`. Classic lighting draws it without its surfac
 | Selection rings | The file of the classic name, without maps (`R_LoadPlainArt`) |
 | The console, command buttons, cursor, tooltips, game menu borders | The file of the classic name (`R_W3IsInterfaceArt`) |
 | `TerrainArt\CliffTypes.slk` | Reforged's, whose rows name pictures of their own |
+| A movie, `Movies\HumanOp.mpq` | `movies/HumanOp_1920.avi` (VP9) with its soundtrack `movies/audio/HumanOp.ogg` (`Reforged_ExtractMovie`). Without either file, or in a build whose FFmpeg cannot decode them, the classic movie |
 | Everything else | The classic file |
 
 Reforged keeps the pictures of a tileset in a folder of its own, which `R_GameAssetCandidate` asks first. The models of
@@ -75,6 +77,13 @@ before.
 
 Reforged's bridges have many more triangles, and finding the ground under a unit on one took 73 ms a frame. A triangle
 whose box lies apart from the line is now passed over (`MDLX_TriangleApart`).
+
+## Movies
+
+Reforged's campaign movies are the classic ones, 1920 pixels wide and with 5.1 sound. The video has no sound of
+its own, so `cl_movie.c` reads a second file beside it (`CL_MoviePumpSound`). Mixed to stereo by FFmpeg's default they
+played at a third of the classic loudness, hence `CL_MOVIE_SURROUND_SUM`. What Reforged adds (`IntroRe`,
+`OutroRe`, `PromoRe`) is not used.
 
 ## The HUD
 

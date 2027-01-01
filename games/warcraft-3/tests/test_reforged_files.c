@@ -120,6 +120,11 @@ TEST(reforged_files, a_classic_map_reads_classic_tables) {
     Reforged_SetMap("");
 }
 
+TEST(reforged_files, off_leaves_every_movie_classic) {
+    T_ASSERT(!Reforged_ExtractMovie("Movies\\HumanOp.mpq", "build/tests/movie.tmp", "build/tests/sound.tmp"));
+    T_NULL(fopen("build/tests/movie.tmp", "rb"));
+}
+
 TEST(reforged_files, bytes_in_memory_read_as_a_file) {
     char *bytes = malloc(5), out[8] = { 0 };
     handle_t file = NULL;

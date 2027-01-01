@@ -35,6 +35,8 @@ handle_t Reforged_OpenData(cstring_t name);
 handle_t Reforged_OpenMissing(cstring_t name);
 /* Its effect would be missing, so the classic model stays; for tests. */
 bool Reforged_LosesEffect(cstring_t name, uint8_t const *model, uint32_t size);
+/* Writes the movie that stands for "Movies\\HumanOp.mpq" to `video` and its soundtrack, a file of its own, to `sound`. */
+bool Reforged_ExtractMovie(cstring_t name, cstring_t video, cstring_t sound);
 /* What a model with nothing but particles and a clear stand-in is known by; for tests. */
 bool Reforged_IsClearPicture(uint8_t const *dds, uint32_t size);
 bool Reforged_EffectPicture(uint8_t const *model, uint32_t size, string_t out, uint32_t out_size);

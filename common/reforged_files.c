@@ -363,6 +363,30 @@ handle_t Reforged_OpenMissing(cstring_t name) {
     return file ? file : Reforged_OpenAt(model ? REFORGED_ART : REFORGED_BASE, name, model ? ext : ".dds");
 }
 
+static bool Reforged_ExtractTo(cstring_t place, cstring_t name, size_t len, cstring_t end, cstring_t out) {
+    char path[MAX_PATHLEN * 2];
+    uint32_t size;
+    snprintf(path, sizeof(path), "%s%.*s%s", place, (int)len, name, end);
+    if (!Casc_Has(Reforged_Storage(), path)) return false;
+    void *data = Casc_Read(Reforged_Storage(), path, &size);
+    FILE *file = data ? fopen(out, "wb") : NULL;
+    bool done = file && fwrite(data, 1, size, file) == size;
+    if (file) done = !fclose(file) && done;
+    if (!done) fprintf(stderr, "Reforged files: cannot %s %s\n", data ? "write" : "read", path);
+    free(data);
+    return done;
+}
+
+bool Reforged_ExtractMovie(cstring_t name, cstring_t video, cstring_t sound) {
+    static char const folder[] = "Movies\\";
+    if (strncasecmp(name, folder, sizeof(folder) - 1) || !Reforged_Active()) return false;
+    name += sizeof(folder) - 1;
+    size_t const len = Reforged_Stem(name);
+    return Reforged_ExtractTo(REFORGED_BASE "movies/", name, len, "_1920.avi", video) &&
+        (Reforged_ExtractTo(REFORGED_SPEECH "movies/audio/", name, len, ".ogg", sound) ||
+         Reforged_ExtractTo(REFORGED_BASE "movies/audio/", name, len, ".ogg", sound));
+}
+
 /* The models of caves and other things in a cliff name the cliff's picture "...Cliff1_Diffuse.tif" in one of two
  * folders, and its file is the tileset's "ReplaceableTextures/Cliff/Cliff1Legacy_Diffuse.dds". `name` may start with the
  * tileset's folder, which stays. */
