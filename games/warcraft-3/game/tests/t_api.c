@@ -5553,6 +5553,20 @@ TEST(wc3_api, moon_well_water_effect_stays_visible_after_finite_stand) {
     T_FEQ(water->s.origin.z, well->s.origin.z + water->wait, 0.001f);
 }
 
+TEST(wc3_api, a_unit_attachment_does_not_position_a_2d_line) {
+    gsound_t line = { 0 };
+    jassSoundPlayback_t playback;
+    reset_entities();
+    edict_t *unit = alloc_test_unit(MAKEFOURCC('h','f','o','o'), 4576.0f, 4496.0f);
+    G_JassSoundRuntimeInit(&line);
+    G_JassSoundSetVolume(&line, 0.5f);
+    G_JassSoundAttach(&line, unit);
+    G_JassSoundPlayback(&line, &playback);
+    T_FEQ(playback.volume, 0.5f, 0.001f);
+    T_ASSERT(!playback.positioned);
+    T_NULL(playback.emitter);
+}
+
 TEST(wc3_api, jass_sound_runtime_tracks_one_shot_volume_and_attachment_safely) {
     /* Runtime sound handles point to gsound_t; integer storage corrupted the stack in release builds. */
     gsound_t handle_storage = { .is3D = true };

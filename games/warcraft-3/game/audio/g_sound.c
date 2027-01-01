@@ -143,6 +143,9 @@ void G_JassSoundPlayback(handle_t handle, jassSoundPlayback_t *playback) {
     *playback = (jassSoundPlayback_t){ .volume = 1.0f };
     if (!state) return;
     playback->volume = state->volume;
+    /* A 2D voice stays centered even when the map attaches it to a distant unit or sets an explicit position.
+     * NightElf06Interlude placed Furion's line 7700 units from the camera, out of earshot. */
+    if (!state->is3D) return;
     if (state->attached_entity >= 0 && (uint32_t)state->attached_entity < globals.num_edicts) {
         edict_t *unit = globals.edicts + state->attached_entity;
         if (unit->inuse && unit->spawn_time == state->attached_spawn_time) {
@@ -152,9 +155,7 @@ void G_JassSoundPlayback(handle_t handle, jassSoundPlayback_t *playback) {
             return;
         }
     }
-    /* common.j: a position is "only valid if the sound was created with 3d enabled". NightElf06Interlude gives Furion's
-     * first line one 7700 units from where he says it, and the line was out of earshot. */
-    if (state->has_position && state->is3D) {
+    if (state->has_position) {
         playback->origin = state->position;
         playback->positioned = true;
     }
