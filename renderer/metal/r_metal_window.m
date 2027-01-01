@@ -21,7 +21,7 @@ SDL_GLContext SDL_GL_CreateContext(SDL_Window *window) {
         return NULL;
     mgl.layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer(mgl.view);
     mgl.layer.device = mgl.dev;
-    mgl.layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    mgl.layer.pixelFormat = mgl.hdr ? MTLPixelFormatRGBA16Float : MTLPixelFormatBGRA8Unorm;
     mgl.layer.framebufferOnly = NO;
     mgl.layer.opaque = YES;
     mgl.layer.maximumDrawableCount = 3;
@@ -68,6 +68,7 @@ void SDL_GL_DeleteContext(SDL_GLContext context) {
         g_prog[i] = nil;
     }
     mgl.back = mgl.backDepth = nil;
+    mgl.hdr = false;
     mgl.layer = nil;
     if (mgl.view)
         SDL_Metal_DestroyView(mgl.view);

@@ -86,8 +86,9 @@ See [Build And Renderer Platforms](build-and-renderer-platforms.md) for build co
 
 The game requests `VID_HDR` at startup for `r_hdr 1`. See [Linux HDR build](build-and-renderer-platforms.md#linux-hdr-build)
 and [calibration](video-and-graphics-options.md#hdr-calibration). SDL prefers native Wayland for this request unless
-the player set `SDL_VIDEODRIVER`. The renderer verifies a 10-bit drawable and requires MSAA off. X11, other platforms,
-an unavailable float target or shader, and a compositor reporting no headroom use SDR. Look for `HDR:` in the log.
+the player set `SDL_VIDEODRIVER`. The renderer verifies a 10-bit drawable and requires MSAA off. On a Mac with Metal the
+window is RGBA16F and needs a display with headroom. X11, other platforms, an unavailable float target or shader, and a
+compositor reporting no headroom use SDR. Look for `HDR:` in the log.
 
 - `r_hdr_display.h` isolates the window system. `r_hdr_wayland.c` checks the
   [Wayland color manager](https://wayland.app/protocols/color-management-v1) for parametric Rec.2020 and PQ.
@@ -95,6 +96,9 @@ an unavailable float target or shader, and a compositor reporting no headroom us
   invalidates the old peak immediately. When the standard protocol lacks the required capabilities, Gamescope's
   [frog protocol](https://github.com/ValveSoftware/gamescope/blob/master/protocol/frog-color-management-v1.xml)
   supplies the active transfer function and peak. Surface tagging and the matching pixels commit together at swap.
+- `metal/r_metal_hdr.m` is the Mac's side. The layer takes linear Display P3 above 1, where 1 is the screen's SDR white.
+  How far above depends on the brightness setting, so the headroom is read again as the game runs. `r_hdr_white` does
+  nothing there, as the screen's brightness sets white.
 - `R_HDRBegin` redirects drawing to RGBA16F. Scale and post targets follow its precision. Enhanced lighting retains
   bright peaks and additive passes can exceed white. `R_HDRCaptureScene` records the filtered world before the HUD.
   During composition, each channel may exceed white only up to the world value under it. A menu with no world gets

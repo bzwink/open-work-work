@@ -836,7 +836,7 @@ void Cvar_Init(void) {
     Cvar_GetD("r_fxaa",           "0",                 CVAR_ARCHIVE | CVAR_UI, "FXAA on the 3D view: 0=off, 1=on");
     Cvar_GetD("r_gamma",          "1",                 CVAR_ARCHIVE | CVAR_UI,
               "display gamma over the whole frame: 1=unchanged, above 1 brighter, below darker");
-    Cvar_GetD("r_hdr",            "0",                 CVAR_ARCHIVE | CVAR_UI, "request HDR on a compatible Wayland display (restart)");
+    Cvar_GetD("r_hdr",            "0",                 CVAR_ARCHIVE | CVAR_UI, "request HDR on a Wayland display or an Apple silicon Mac (restart)");
     Cvar_GetD("r_hdr_calibrate",  "0",                 CVAR_UI, "HDR options preview: scene, white, highlights, shadows");
     Cvar_GetD("r_hdr_compare",    "0",                 CVAR_UI, "HDR options: compare with the values from before the page opened");
     Cvar_GetD("r_hdr_white",      "160",               CVAR_ARCHIVE | CVAR_UI, "HDR paper white and UI in nits (80..250)");

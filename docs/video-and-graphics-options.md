@@ -80,11 +80,11 @@ backend. MSAA builds (`make MSAA=N`) skip the offscreen view and so the post cha
 
 ## HDR calibration
 
-Enable HDR on the Linux desktop or in Gamescope, tick **HDR (after a restart)** under **Options → Video**, then restart
-the game. On a map open **F10 → Options → Video** and press **Calibrate** beside it. Check for **HDR10** before adjusting
-anything.
-If it says **SDR**, check the compositor, 10-bit window and MSAA requirements in
-[HDR output](renderer-backend.md#hdr-output). An inactive output cannot show test patches or edit calibration.
+Enable HDR on the Linux desktop or in Gamescope; a Mac with an HDR screen needs nothing here. Tick **HDR (after a
+restart)** under **Options → Video**, then restart the game. On a map open **F10 → Options → Video** and press
+**Calibrate** beside it. Check for **HDR10** before adjusting anything. If it says **SDR**, check the compositor, 10-bit
+window and MSAA requirements in [HDR output](renderer-backend.md#hdr-output). An inactive output cannot show test
+patches or edit calibration.
 
 Start with the slider at **Auto** on the far left. Use **Preview** to check the following in your usual room lighting.
 

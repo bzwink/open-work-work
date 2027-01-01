@@ -26,6 +26,7 @@ later call Metal directly.
 | `r_metal_window.m` | `SDL_GL_*`: the Metal layer, showing a frame, vertical sync |
 | `r_metal_draw.m` | Vertex arrays, pipelines, draw calls, clears, `glReadPixels` |
 | `r_metal_buffer.m`, `r_metal_texture.m` | Buffers; textures, framebuffers, copies |
+| `r_metal_hdr.m` | [HDR output](renderer-backend.md#hdr-output) |
 | `r_metal_state.m` | Blend, depth, cull and scissor state, `glGet*` |
 | `r_metal_program.m`, `r_metal_glsl.m` | Programs and uniforms; GLSL to Metal |
 
