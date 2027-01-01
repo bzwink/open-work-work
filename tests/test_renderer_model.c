@@ -11,6 +11,17 @@
 #include <stdlib.h>
 #include <setjmp.h>
 
+/* Without fs_reforged a texture has no art of its own, and binding a surface binds its texture. */
+texture_t const *R_ArtOf(texture_t const *texture) { return texture; }
+texture_t *R_LoadArt(cstring_t name) { return R_LoadTexture(name); }
+texture_t *R_LoadPlainArt(cstring_t name) { return R_LoadTexture(name); }
+bool R_ReforgedArt(void) { return false; }
+void R_LoadWaterArt(cstring_t stem, texture_t const **frames, uint32_t count) {
+    PATHSTR name;
+    FOR_LOOP(i, count) snprintf(name, sizeof(name), "%s%02u.blp", stem, (unsigned)i), frames[i] = R_LoadTexture(name);
+}
+void R_BindSurface(texture_t const *texture, surfaceKind_t kind) { (void)kind; R_BindTexture(texture, 0); }
+
 /* The WC3 minimap batching tests compile r_game.c in a separate headless
  * renderer translation unit. Capture the production submission geometry. */
 uint32_t test_marker_batch_calls;
@@ -4497,6 +4508,7 @@ static void test_splat_draw_arrays(GLenum mode, GLint first, GLsizei count) {
 #define glDepthMask test_splat_depth_mask
 #define glBlendFunc test_splat_blend_func
 #define R_BindTexture test_splat_bind_texture
+#define R_BindSurface(TEXTURE, KIND) test_splat_bind_texture(TEXTURE, 0)
 #define R_SetTextureWrap test_splat_wrap_texture
 #undef R_ApplyShader
 #define R_ApplyShader test_splat_apply_shader
@@ -4562,6 +4574,7 @@ static buffer_t *test_ground_splice(buffer_t *buffer, vertexSplice_t const *spli
 #undef glDepthMask
 #undef glBlendFunc
 #undef R_BindTexture
+#undef R_BindSurface
 #undef R_SetTextureWrap
 #undef R_ApplyShader
 #define R_ApplyShader(P) R_UploadShader(&(P)->prog, &(P)->state)
@@ -7185,7 +7198,10 @@ TEST(renderer_shader, shadow_receiver_contract) {
     T_NOT_NULL(strstr(shader_src, "if (u_shadowMode == SHADOW_BAKED) col.rgb = mix(col.rgb, u_shadeColor.rgb * light, u_shadeColor.a * ground_shade());"));
     /* r_water switches the water response by itself, under either lighting mode. */
     T_NOT_NULL(strstr(shader_src, "bool water = u_surface == SURFACE_WATER && u_waterMode == WATER_ENHANCED;"));
-    T_NOT_NULL(strstr(shader_src, "if ((u_lightMode == LIGHTING_ENHANCED || water) && u_lightCount > 0) {"));
+    T_NOT_NULL(strstr(shader_src, "if ((u_lightMode == LIGHTING_ENHANCED || water || waves) && u_lightCount > 0) {"));
+    /* Water with a wave map of its own, as Reforged's has, moves and shines by that map. */
+    T_NOT_NULL(strstr(shader_src, "u_surface == SURFACE_WAVES"));
+    T_NOT_NULL(strstr(shader_src, "enh_waves("));
 }
 
 /* -----------------------------------------------------------------------

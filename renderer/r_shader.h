@@ -16,7 +16,8 @@
 /* lightingMode_t and surfaceKind_t in GLSL; C enums cannot be stringified, so the values are checked in r_shader.c. */
 #define BZ_LIGHTING_MODES_GLSL "const int LIGHTING_ENHANCED = 1;\n"
 #define BZ_SURFACES_GLSL "const int SURFACE_PLAIN = 0;\nconst int SURFACE_RELIEF = 1;\nconst int SURFACE_WATER = 2;\n" \
-    "const int SURFACE_ATLAS = 3;\nconst int WATER_ENHANCED = 1;\n"
+    "const int SURFACE_ATLAS = 3;\nconst int SURFACE_MAPPED = 4;\nconst int SURFACE_WAVES = 5;\n" \
+    "const int WATER_ENHANCED = 1;\n"
 
 #include "renderer/r_enhanced.h"
 #include "renderer/r_enhanced_surface.h"
@@ -155,7 +156,9 @@ shaderBindStats_t R_GetShaderBindStats(void);
 #define BZ_LOCAL_SHADOW_NEAR 6.0 // world units under the light
 #define BZ_LOCAL_SHADOW_FAR 1000.0 // world units under the light
 
-/* The maps of a model layer that has them (modelState_t.materialMaps). */
+#define BZ_WAVE_PERIOD 64 // seconds after which the waves of a normal-mapped water start over (r_enhanced_surface.h)
+
+/* The maps of a model layer that has them (modelState_t.materialMaps), and of a mapped ground (SURFACE_MAPPED). */
 #define BZ_ORM_UNIT 7 // texture unit of its occlusion, roughness, metal and team colour map
 #define BZ_NORMAL_UNIT 8 // texture unit of its normal map
 #define BZ_EMISSIVE_UNIT 9 // texture unit of its emissive map

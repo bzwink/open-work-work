@@ -3,7 +3,7 @@
 
 _Static_assert(LIGHTING_ENHANCED == 1, "BZ_LIGHTING_MODES_GLSL writes lightingMode_t's values into GLSL");
 _Static_assert(SURFACE_PLAIN == 0 && SURFACE_RELIEF == 1 && SURFACE_WATER == 2 &&
-               SURFACE_ATLAS == 3 && WATER_ENHANCED == 1,
+               SURFACE_ATLAS == 3 && SURFACE_MAPPED == 4 && SURFACE_WAVES == 5 && WATER_ENHANCED == 1,
                "BZ_SURFACES_GLSL writes surfaceKind_t's and waterMode_t's values into GLSL");
 
 /* -----------------------------------------------------------------------
@@ -280,6 +280,10 @@ const shader_desc_t sd_default = {
         UNIFORM(shadeColor,     UT_FLOAT_VEC4, PRECISION_LOW),
         UNIFORM(shadeGrid,      UT_FLOAT_VEC3, PRECISION_HIGH),
         UNIFORM(surface,        UT_INT,        PRECISION_LOW),
+        UNIFORM(orm,            UT_SAMPLER_2D, PRECISION_LOW),
+        UNIFORM(normals,        UT_SAMPLER_2D, PRECISION_LOW),
+        UNIFORM(waveTime,       UT_FLOAT,      PRECISION_HIGH),
+        UNIFORM(occlusion,      UT_FLOAT,      PRECISION_LOW),
         UNIFORM_AT(scene.water, waterMode, UT_INT, PRECISION_LOW),
         UNIFORM_AT(scene.fogBounds, fogBounds, UT_FLOAT_VEC4, PRECISION_HIGH),
         UNIFORM_AT(scene.fogTexels, fogTexels, UT_FLOAT_VEC2, PRECISION_HIGH),
@@ -360,7 +364,10 @@ const shader_desc_t sd_default = {
         BZ_ENHANCED_FOG_GLSL
         "#ifndef BZ_CLASSIC_ONLY\n"
         BZ_ENHANCED_LIGHT_GLSL_MAX(BZ_TERRAIN_LIGHT_MAX)
+        BZ_MAP_OCCLUSION_GLSL
+        BZ_ENHANCED_SURFACE_GLSL(BZ_TERRAIN_LIGHT_MAX)
         BZ_ENHANCED_WATER_GLSL
+        BZ_ENHANCED_WAVES_GLSL
         BZ_SURFACES_GLSL
         /* The fixed light without an environment light: toward the shadow map's light, which the varying v_lightDir
          * once carried from the vertex stage; it depends on uniforms only, and Enhanced needed the varying slot. */
@@ -403,22 +410,32 @@ const shader_desc_t sd_default = {
         /* r_water is its own setting: Enhanced water also runs under Classic lighting, and Classic water under
          * Enhanced lighting is the plain surface lit like the rest. */
         "  bool water = u_surface == SURFACE_WATER && u_waterMode == WATER_ENHANCED;\n"
-        "  if ((u_lightMode == LIGHTING_ENHANCED || water) && u_lightCount > 0) {\n"
+        "  bool waves = u_surface == SURFACE_WAVES;\n"
+        "  if ((u_lightMode == LIGHTING_ENHANCED || water || waves) && u_lightCount > 0) {\n"
         "    vec3 n = normalize(v_normal), view = normalize(v_worldPos - u_eye), toSun, sunColor;\n"
         "    float shadow = get_shadow();\n"
         "    enh_key(toSun, sunColor);\n"
         "    vec3 bump = n;\n"
         /* Atlas tiles cannot take a wider mip tap. Differentiate the paint already sampled, keeping the
          * blend mask out of the height and fading the slope where a neighbour is transparent. */
-        "    if (u_surface == SURFACE_ATLAS) {\n"
+        "    if (u_surface == SURFACE_MAPPED) {\n"
+        "      col.rgb = enh_mapped_color(col.rgb * map_occlusion(v_texcoord), n, v_worldPos, view, v_texcoord, shadow);\n"
+        "    } else if (u_surface == SURFACE_ATLAS) {\n"
         "      float opaque = clamp(texel.a - fwidth(texel.a), 0.0, 1.0);\n"
         "      bump = enh_relief(n, v_worldPos, dot(texel.rgb, ENH_LUMA), opaque * ENH_ATLAS_RELIEF);\n"
+        "    } else if (waves) {\n"
+        "      bump = enh_waves(v_worldPos.xy);\n"
         "    } else if (water || u_surface == SURFACE_RELIEF) {\n"
         "      float height = enh_height(texture(u_texture, v_texcoord, ENH_RELIEF_BIAS));\n"
         "      bump = enh_relief(n, v_worldPos, height, water ? ENH_WATER_RELIEF : 1.0);\n"
         "    }\n"
         "    light = enh_lighting(bump, v_worldPos, shadow);\n"
-        "    if (water) {\n"
+        "    if (u_surface == SURFACE_MAPPED) {\n"
+        "    } else if (waves) {\n"
+        "      vec4 sea = enh_water(col, vec4(enh_wave_crest(bump, view, toSun)), 1.0, v_color.a, n, bump, view, toSun,\n"
+        "                           sunColor, light, shadow);\n"
+        "      col = vec4(mix(enh_tone(col.rgb * col.rgb * light * ENH_EXPOSURE), sea.rgb, ENH_WAVE_MIRROR), sea.a);\n"
+        "    } else if (water) {\n"
         /* v_color.a is the Water.slk depth tint's alpha: 0 at the dry rim, rising with depth. */
         "      float mean = enh_height(texture(u_texture, v_texcoord, ENH_WATER_MEAN_BIAS));\n"
         "      col = enh_water(col, texel, mean, v_color.a, n, bump, view, toSun, sunColor, light, shadow);\n"
@@ -564,7 +581,7 @@ static shaderProg_t *R_SelectClassicShader(shaderProg_t *prog, void const *state
     if (prog == &tr.shader_default.prog) {
         defaultState_t const *s = state;
         if (s->lightCount > 0 && s->scene.mode != LIGHTING_ENHANCED && s->scene.water != WATER_ENHANCED &&
-            s->shadowMode != BZ_SHADOW_RECEIVE) {
+            s->shadowMode != BZ_SHADOW_RECEIVE && s->surface != SURFACE_WAVES) {
             if (!default_shader_classic.progid) {
                 R_LoadShaderState(&(shaderLoad_t){ .desc = &sd_default,
                     .defines = R_ShaderDefinesVariant(false, true), .prog = &default_shader_classic,
@@ -714,6 +731,8 @@ static void R_EnsureBuiltinShader(shaderProg_t *prog) {
     if (prog == &tr.shader_default.prog) {
         R_LoadShader(&sd_default, R_ShaderDefines(false), &tr.shader_default);
         tr.shader_default.state.localShadows = BZ_LOCAL_SHADOW_UNIT;
+        tr.shader_default.state.orm = BZ_ORM_UNIT;
+        tr.shader_default.state.normals = BZ_NORMAL_UNIT;
         return;
     }
     FOR_LOOP(i, sizeof(builtin_shaders) / sizeof(*builtin_shaders)) {
