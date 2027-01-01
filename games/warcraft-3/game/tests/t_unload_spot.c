@@ -78,4 +78,28 @@ TEST(wc3_unload_spot, unloadall_far_away_flies_into_drop_range_and_lets_the_unit
     T_FEQ(f.foot->s.origin2.y, point.y, 1.0f);
     usp_done(&f);
 }
+
+/* The Drop button's click sent the first selected transport and left the others where they were, full. */
+TEST(wc3_unload_spot, drop_sends_every_selected_transport) {
+    edict_t *const clent = alloc_test_unit(MAKEFOURCC('p','l','y','r'), 0, 0), *zep, *foot;
+    gameClient_t *const client = &game.clients[0];
+    uspFix_t f;
+    usp_setup(&f);
+    zep = usp_unit(MAKEFOURCC('n','z','e','p'), -200.0f, f.zep->data.UnitAbilities, 48.0f);
+    foot = usp_unit(MAKEFOURCC('h','f','o','o'), -100.0f, NULL, 31.0f);
+    T_ASSERT(S_CargoTryLoad(zep, foot));
+    clent->client = client;
+    client->ps.number = 0;
+    G_SelectEntity(client, f.zep), G_SelectEntity(client, zep);
+    G_ClientCommand(clent, 2, (cstring_t[]){ "button", "Adro" });
+    G_ClientCommand(clent, 3, (cstring_t[]){ "point", "400", "0" });
+    usp_run(&f);
+    T_NULL(S_CargoTransportForUnit(f.foot));
+    f.foot = foot;
+    usp_run(&f);
+    T_NULL(S_CargoTransportForUnit(foot));
+    G_DeselectEntity(client, f.zep), G_DeselectEntity(client, zep);
+    clent->client = NULL;
+    usp_done(&f);
+}
 #endif

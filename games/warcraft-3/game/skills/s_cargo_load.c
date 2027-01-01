@@ -1,9 +1,14 @@
 /* A transport's Load order (Aloa): the transport goes to the unit and takes it (#1687). The hold itself, boarding and
  * unloading are in s_cargo.c, a unit that waits to be fetched in s_cargo_fetch.c. */
+#include <float.h>
+
 #include "s_cargo_load.h"
 #include "s_cargo_query.h"
+#include "s_move_crowd.h"
 
 #define BZ_ALOA MAKEFOURCC('A','l','o','a')
+#define CARGO_LOAD_BERTH 5.0f // ship collision radii; on so short a route to its place a ship may find another one there
+#define CARGO_LOAD_STALL 20 // thinks, 2 s; longer than a ship takes to turn
 
 static umove_t cargo_load_move_walk, cargo_load_move_moor;
 
@@ -55,10 +60,19 @@ static bool cargo_load_goes_on(edict_t *transport, edict_t *target) {
     return false;
 }
 
-/* The water ends: the ship can come no nearer to its unit. */
+/* The water ends, or another ship lies where this one would: it can come no nearer to its unit. Measured along its route,
+ * as a ship that rounds a headland first sails away from the unit. */
 static bool cargo_load_ashore(edict_t *transport) {
-    return transport->movement && (transport->movement->flow_goal_reached || transport->movement->flow_unreachable ||
-        move_is_blocked(transport, M_DistanceToGoal(transport), unit_movedistance(transport)));
+    movement_t const *const way = transport->movement;
+    if (!way) return false;
+    if (way->flow_goal_reached || way->flow_unreachable) return true;
+    float const route = CM_FlowDistance(way->flow_generation, &transport->s.origin2);
+    bool const routed = route < FLT_MAX;
+    /* While it steers round another ship it follows no field: what it had left before still tells how near it is. */
+    float const left = routed ? route : way->last_distance;
+    bool const near = left >= 0.0f && left <= CARGO_LOAD_BERTH * transport->collision;
+    return S_MoveCountBlocked(transport, routed ? route : M_DistanceToGoal(transport), unit_movedistance(transport), near) &&
+        way->blocked_frames >= CARGO_LOAD_STALL;
 }
 
 /* The load order's walk: the unit stands where it is and the transport comes to it. */

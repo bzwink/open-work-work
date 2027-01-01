@@ -2,8 +2,13 @@
 #include "test.h"
 #include "t_utils.h"
 #include "../g_local.h"
+#include "../skills/s_cargo_load.h"
 #include "../skills/s_cargo_query.h"
 #include "t_zeppelin_fixture.h"
+
+void CM_SetupTestPathmap(uint32_t width, uint32_t height, uint8_t const *cells);
+void CM_SetupTestWorldBounds(box2_t const *bounds);
+void CM_ProcessPathJobs(uint32_t work_budget);
 
 /* #3002, #3327: a unit that is sent aboard a transport. In 1.29.2 (tools/parity/probes/zeppelin-fetch.j, ship-fetch.j) it
  * keeps its order and walks up to FollowRange, while the Zeppelin raises a `load` of its own at the nearest unit that waits,
@@ -39,6 +44,7 @@ static void zft_end(zftFix_t *fix) {
 
 static void zft_step(void) {
     level.time += FRAMETIME;
+    CM_ProcessPathJobs(65536);
     G_RunEntities();
 }
 
@@ -190,6 +196,77 @@ TEST(wc3_transport_fetch, a_ship_calls_its_unit) {
     T_STREQ(seen, "undefend ");
     zft_step(), zft_step();
     T_EQ(G_GetCurrentOrderId(fix.zep), 0u);
+    zft_end(&fix);
+}
+
+#define ZFT_CELLS 128 // pathing cells a side, 32 world units each
+#define ZFT_EDGE 2048.0f // world units from the middle of the map, where the ship is, to its edges
+
+/* A slanted shore east of a ship at the origin: sea where x < 400 + y / 2, land beyond. Past x 700 the land is a lane
+ * along the x axis, one unit wide. */
+static void zft_shore(zftFix_t *fix, float const *x, uint32_t count) {
+    static uint8_t cells[ZFT_CELLS * ZFT_CELLS];
+    static UnitData_t floats;
+    zft_begin(fix, x, count);
+    FOR_LOOP(cy, ZFT_CELLS) FOR_LOOP(cx, ZFT_CELLS) {
+        float const wx = cx * 32.0f - ZFT_EDGE, wy = cy * 32.0f - ZFT_EDGE;
+        bool const sea = wx < 400.0f + wy / 2, rock = wx >= 700.0f && (wy < -48.0f || wy >= 48.0f);
+        cells[cy * ZFT_CELLS + cx] = (sea || rock ? CM_PATHING_UNWALKABLE : 0) | (sea ? 0 : CM_PATHING_UNSWIMMABLE);
+    }
+    CM_SetupTestPathmap(ZFT_CELLS, ZFT_CELLS, cells);
+    CM_SetupTestWorldBounds(&MAKE(box2_t, .min = { -ZFT_EDGE, -ZFT_EDGE }, .max = { ZFT_EDGE, ZFT_EDGE }));
+    if (fix->zep->data.UnitData) floats = *fix->zep->data.UnitData;
+    floats.moveTypeName = "float";
+    fix->zep->data.UnitData = &floats;
+    fix->zep->aiflags &= ~AI_FLYING;
+    fix->zep->s.model = 1; /* without a model they would pass through each other */
+    FOR_LOOP(i, count) fix->foot[i]->s.model = 1;
+}
+
+/* A ship sailed along the beach for good: its route ended where it did not fit, and it never was there. */
+TEST(wc3_transport_fetch, a_ship_lies_still_at_a_slanted_shore) {
+    zftFix_t fix;
+    zft_shore(&fix, &(float){ 900.0f }, 1);
+    T_ASSERT(G_IssueUnitTargetOrder(fix.foot[0], "smart", fix.zep, false, 0));
+    zft_until_aboard(fix.foot[0]);
+    T_ASSERT(S_CargoTransportForUnit(fix.foot[0]) == fix.zep);
+    zft_end(&fix);
+}
+
+/* Where the ship comes to lie lies another one: this one takes its unit in from beside it. */
+TEST(wc3_transport_fetch, a_ship_lies_beside_one_in_its_berth) {
+    zftFix_t fix;
+    vec2_t berth;
+    zft_shore(&fix, &(float){ 900.0f }, 1);
+    T_ASSERT(G_IssueUnitTargetOrder(fix.foot[0], "smart", fix.zep, false, 0));
+    zft_until_aboard(fix.foot[0]);
+    berth = fix.zep->s.origin2;
+    zft_end(&fix);
+
+    zft_shore(&fix, &(float){ 900.0f }, 1);
+    edict_t *const other = zlo_zeppelin();
+    other->data.UnitData = fix.zep->data.UnitData;
+    other->aiflags &= ~AI_FLYING;
+    other->s.model = 1;
+    other->s.origin2 = berth;
+    gi.LinkEntity(other);
+    T_ASSERT(G_IssueUnitTargetOrder(fix.foot[0], "smart", fix.zep, false, 0));
+    zft_until_aboard(fix.foot[0]);
+    T_ASSERT(S_CargoTransportForUnit(fix.foot[0]) == fix.zep);
+    zft_end(&fix);
+}
+
+/* The unit the ship called first stands in the lane behind one that waits. It gave up and stayed ashore. */
+TEST(wc3_transport_fetch, a_called_unit_behind_another_waits_again) {
+    zftFix_t fix;
+    zft_shore(&fix, (float[]){ 860.0f, 780.0f }, 2);
+    T_ASSERT(G_IssueUnitTargetOrder(fix.foot[0], "smart", fix.zep, false, 0));
+    zft_step();
+    T_EQ(G_GetCurrentOrderId(fix.foot[0]), G_OrderId("board"));
+    game.constants.followRange = 2000.0f; /* the other one waits where it is */
+    T_ASSERT(G_IssueUnitTargetOrder(fix.foot[1], "smart", fix.zep, false, 0));
+    FOR_LOOP(i, 2) zft_until_aboard(fix.foot[i]);
+    T_EQ(S_CargoSeatsTaken(fix.zep), 2u);
     zft_end(&fix);
 }
 
