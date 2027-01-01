@@ -81,6 +81,40 @@ TEST(wc3_holder_buttons, a_card_shows_what_the_holder_can_do_now) {
     free_slk_rows(rows);
 }
 
+/* The card is the first selected transport's. An empty one hid Unload from the loaded one beside it. */
+TEST(wc3_holder_buttons, an_empty_transport_shows_unload_for_a_loaded_one_selected_with_it) {
+    static UnitAbilities_t const skills = { .abilList = "Sch3,Aloa,Adro" };
+    UnitData_t const small = { .cargoSize = 1 };
+    gameClient_t *const client = &game.clients[0];
+    slkTestData_t *rows, *old;
+    edict_t *zeps[2];
+
+    setup_test_world();
+    rows = parse_slk_string(hbt_rows);
+    old = G_SetSLKRows("AbilityData", rows);
+    T_ASSERT(G_TestPushAbilityConfig(hbt_art));
+    client->ps.number = 0;
+    FOR_LOOP(i, 2) {
+        zeps[i] = alloc_test_unit(FS_SLKKey("nzep"), 256, 256);
+        zeps[i]->data.UnitAbilities = &skills;
+        zeps[i]->s.player = 0, zeps[i]->svflags |= SVF_MONSTER;
+        G_SelectEntity(client, zeps[i]);
+    }
+    cargo_t *const hold = G_AddCargo(zeps[1]);
+    T_ASSERT(!hbt_button(zeps[0], "Adro")); /* both are empty */
+    hold->units[0] = alloc_test_unit(FS_SLKKey("hfoo"), 256, 256);
+    hold->units[0]->data.UnitData = &small;
+    hold->count = 1;
+    T_ASSERT(hbt_button(zeps[0], "Adro"));
+    G_DeselectEntity(client, zeps[1]);
+    T_ASSERT(!hbt_button(zeps[0], "Adro"));
+    G_DeselectEntity(client, zeps[0]);
+    G_TestPopAbilityConfig();
+    reset_entities();
+    G_SetSLKRows("AbilityData", old);
+    free_slk_rows(rows);
+}
+
 /* 1.29.2 frames Stop in green on a unit that stands and could walk. A Burrow and every tower show it plain, as
  * input-cards.j's do; ours knew the Arcane Tower alone. */
 TEST(wc3_holder_buttons, stop_is_lit_only_on_who_can_move) {

@@ -92,6 +92,16 @@ uint32_t S_CargoSeatsTaken(edict_t const *transport) {
     return seats;
 }
 
+/* Drop goes to every selected transport that carries somebody (drop_selectlocation). The card is the first one's, and an
+ * empty one there hid the button from the others. */
+static bool cargo_selection_carries(edict_t *holder) {
+    gameClient_t *const client = G_GetPlayerClientByNumber(holder->s.player);
+    if (!G_IsEntitySelected(client, holder)) return false;
+    FOR_CONTROLLABLE_SELECTED_UNITS(client, other)
+        if (G_GetCargo(other) && G_GetCargo(other)->count && S_CargoActorAbilityAlias(other, MAKEFOURCC('A','d','r','o'))) return true;
+    return false;
+}
+
 /* Does the card show this ability's button now? 1.29.2 leaves out Load and Battle Stations while every seat is taken,
  * and what lets units out while nobody is aboard; a full Meat Wagon keeps Get Corpse. That goes by the ability's code:
  * ours asked for the ship's two rawcodes, so a full Zeppelin kept Load and an empty mine Unload (#3307). */
@@ -102,6 +112,7 @@ bool S_CargoButtonShown(edict_t *holder, ability_t const *ability) {
     if (proc == CAbilityCargoLoad || proc == CAbilityBattlestations)
         return !aboard || S_CargoSeatsTaken(holder) < S_CargoCapacity(holder);
     if (proc == CAbilityStandDown) return aboard && S_CargoIsBurrow(holder);
+    if (proc == CAbilityCargoDrop && !aboard) return cargo_selection_carries(holder);
     return aboard || (proc != CAbilityCargoDrop && proc != CAbilityCargoDropInstant && proc != CAbilityCorpseDrop);
 }
 

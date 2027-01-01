@@ -63,6 +63,19 @@ bool S_CargoAwait(edict_t *unit, edict_t *transport) {
     return true;
 }
 
+/* Another unit that waits for the transport is nearer to it: it may stand in the way of this one. */
+bool S_CargoOthersNearer(edict_t *unit, edict_t *transport) {
+    edict_t *const other = fetch_entry(transport) ? fetch_nearest(transport) : NULL;
+    return other && Vector2_distance(&other->s.origin2, &transport->s.origin2) <
+        Vector2_distance(&unit->s.origin2, &transport->s.origin2);
+}
+
+/* A unit that a ship called could not get past others that wait for the ship. It gave up and stayed ashore; it waits
+ * again and is called after them. */
+bool S_CargoAwaitBehind(edict_t *unit, edict_t *transport) {
+    return S_CargoOthersNearer(unit, transport) && S_CargoAwait(unit, transport);
+}
+
 /* What the transport was on. 1.29.2's Zeppelin took its move and its patrol up again once the last unit was aboard; one
  * that held its position did not. */
 static fetchOrder_t fetch_order_now(edict_t const *transport) {

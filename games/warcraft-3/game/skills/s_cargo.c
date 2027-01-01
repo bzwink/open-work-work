@@ -5,6 +5,7 @@
 #include "s_cargo_turn.h"
 #include "s_cargo_query.h"
 #include "s_cargo_load.h"
+#include "s_move_crowd.h"
 #include "s_graveyard.h"
 #include "units/corpse_decay.h"
 
@@ -633,14 +634,15 @@ static void ai_cargo_board_walk(edict_t *unit) {
     }
     distance = M_DistanceToGoal(unit);
     step = unit_movedistance(unit);
-    if (move_is_blocked(unit, distance, step) || unit->movement->flow_unreachable) {
-        cargo_board_cancel(unit);
+    /* Behind others it shuffles to and fro: a step that brings it no nearer counts. */
+    if (S_MoveCountBlocked(unit, distance, step, S_CargoOthersNearer(unit, transport)) || unit->movement->flow_unreachable) {
+        if (!S_CargoAwaitBehind(unit, transport)) cargo_board_cancel(unit);
         return;
     }
     float const before = unit->facing;
     unit_changeangle_for_radius_worker(unit, unit->collision);
     if (unit->movement->flow_goal_reached && !cargo_target_in_range(transport, unit)) {
-        cargo_board_cancel(unit);
+        if (!S_CargoAwaitBehind(unit, transport)) cargo_board_cancel(unit);
         return;
     }
     if (!cargo_is_entangled_mine(transport)) {
@@ -822,12 +824,17 @@ BZ_ABILITY_PROC(CAbilityBattlestations) {
 
 /* ---- Drop (Adro): drop cargo at a point --------------------------------- */
 
+/* The click sends every selected transport that carries somebody. Only the first one went. */
 static bool drop_selectlocation(edict_t *clent, vec2_t const *point) {
-    edict_t *caster = G_GetMainSelectedUnit(clent->client);
-    cargo_t *hold = G_GetCargo(caster);
+    uint32_t const clicked = clent->client->menu.ability_code;
+    edict_t *const main = G_GetMainSelectedUnit(clent->client);
+    bool any = false;
 
-    if (!caster || !hold || hold->count == 0 || !point) return false;
-    return cargo_begin_unload_at(caster, point, clent->client->menu.ability_code);
+    if (!main || !point) return false;
+    FOR_CONTROLLABLE_SELECTED_UNITS(clent->client, ship)
+        any |= cargo_begin_unload_at(ship, point,
+            ship == main ? clicked : cargo_actor_ability_alias(ship, MAKEFOURCC('A','d','r','o')));
+    return any;
 }
 
 static void drop_command(edict_t *clent) {
