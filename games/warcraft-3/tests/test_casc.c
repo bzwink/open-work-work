@@ -14,11 +14,11 @@
 #define casc_mkdir(dir) mkdir(dir, 0755)
 #endif
 
-#define CASC_DIR "build/tests/casc"
 #define CASC_BUILD "abcd0000000000000000000000000001"
 
 typedef struct { uint8_t data[4096]; uint32_t size; } cascBuf_t;
 
+static char casc_dir[64]; /* of the running test alone: the parts of this suite run side by side */
 static cascBuf_t casc_archive, casc_index; /* data.000 and the records of its .idx */
 
 static void casc_put(cascBuf_t *b, void const *data, uint32_t size) { memcpy(b->data + b->size, data, size), b->size += size; }
@@ -29,7 +29,7 @@ static void casc_key(cascBuf_t *b, uint8_t id) { FOR_LOOP(i, 9) casc_byte(b, id)
 
 static void casc_file(cstring_t name, void const *data, uint32_t size) {
     char path[256];
-    snprintf(path, sizeof(path), CASC_DIR "/%s", name);
+    snprintf(path, sizeof(path), "%s/%s", casc_dir, name);
     FILE *f = fopen(path, "wb");
     T_NOT_NULL(f);
     if (!f) return;
@@ -112,16 +112,21 @@ enum { ROOT = 1, NESTED, SHORT, LONG_A, LONG_B, LOCKED, ABSENT };
 
 /* war3.w3mod:units/short.txt, .../long.txt of two spans, .../locked.txt encrypted, .../absent.txt not downloaded. With
  * `far_table` the nested table says its spans lie where the sum of place and length wraps back into the file. */
-static void casc_install(bool far_table) {
-    static cstring_t const dirs[] = { "build", "build/tests", CASC_DIR, CASC_DIR "/Data", CASC_DIR "/Data/data",
-        CASC_DIR "/Data/config", CASC_DIR "/Data/config/ab", CASC_DIR "/Data/config/ab/cd" };
+static void casc_install(cstring_t test, bool far_table) {
+    static cstring_t const dirs[] = { "", "/Data", "/Data/data", "/Data/config", "/Data/config/ab", "/Data/config/ab/cd" };
     static char const info[] = "Branch!STRING:0|Active!DEC:1|Build Key!HEX:16\nus|0|ffff0000000000000000000000000009\n"
         "us|1|" CASC_BUILD "\n";
     static char const config[] = "# Build Configuration\n\n"
         "vfs-root = 00000000000000000000000000000000 01010101010101010100000000000000\nvfs-root-size = 1 1\n"
         "vfs-1 = 00000000000000000000000000000000 02020202020202020200000000000000\nvfs-1-size = 1 1\n";
     cascBuf_t paths = { 0 }, inner = { 0 }, files = { 0 }, keys = { 0 }, table;
-    FOR_LOOP(i, sizeof(dirs) / sizeof(*dirs)) casc_mkdir(dirs[i]);
+    snprintf(casc_dir, sizeof(casc_dir), "build/tests/casc-%s", test);
+    casc_mkdir("build"), casc_mkdir("build/tests");
+    FOR_LOOP(i, sizeof(dirs) / sizeof(*dirs)) {
+        char path[128];
+        snprintf(path, sizeof(path), "%s%s", casc_dir, dirs[i]);
+        casc_mkdir(path);
+    }
     memset(&casc_archive, 0, sizeof(casc_archive)), memset(&casc_index, 0, sizeof(casc_index));
 
     casc_path(&paths, "war3.w3mod", false, casc_spans(&files, 1, 0));
@@ -164,8 +169,8 @@ static void casc_expect(casc_t const *casc, cstring_t name, cstring_t want) {
 }
 
 TEST(casc, files_are_found_by_name_and_joined_from_their_parts) {
-    casc_install(false);
-    casc_t *casc = Casc_Open(CASC_DIR);
+    casc_install("found", false);
+    casc_t *casc = Casc_Open(casc_dir);
     T_NOT_NULL(casc);
     T_EQ(Casc_Count(casc), 4);
     casc_expect(casc, "war3.w3mod:units/short.txt", "footman");
@@ -175,8 +180,8 @@ TEST(casc, files_are_found_by_name_and_joined_from_their_parts) {
 }
 
 TEST(casc, what_the_install_lacks_or_locks_is_absent) {
-    casc_install(false);
-    casc_t *casc = Casc_Open(CASC_DIR);
+    casc_install("absent", false);
+    casc_t *casc = Casc_Open(casc_dir);
     T_NOT_NULL(casc);
     T_ASSERT(!Casc_Has(casc, "war3.w3mod:units/none.txt"));
     casc_expect(casc, "war3.w3mod:units/none.txt", NULL);
@@ -195,9 +200,9 @@ TEST(casc, a_folder_without_an_install_does_not_open) {
 }
 
 TEST(casc, a_cut_archive_gives_no_bytes) {
-    casc_install(false);
+    casc_install("cut", false);
     casc_file("Data/data/data.000", casc_archive.data, casc_archive.size - 8); /* inside the last span, locked.txt */
-    casc_t *casc = Casc_Open(CASC_DIR);
+    casc_t *casc = Casc_Open(casc_dir);
     T_NOT_NULL(casc);
     casc_expect(casc, "war3.w3mod:units/locked.txt", NULL);
     casc_expect(casc, "war3.w3mod:units/short.txt", "footman");
@@ -206,6 +211,6 @@ TEST(casc, a_cut_archive_gives_no_bytes) {
 
 /* The check added the two and compared the sum, which wrapped: the reader then looked 4 GB past the table. */
 TEST(casc, a_table_that_points_outside_its_file_is_left_out) {
-    casc_install(true);
-    T_NULL(Casc_Open(CASC_DIR));
+    casc_install("far", true);
+    T_NULL(Casc_Open(casc_dir));
 }
