@@ -703,7 +703,7 @@ void MDX_RenderModel(renderEntity_t const *entity,
 
     shader->state.model = *transform;
     shader->state.normalMatrix = normalMatrix;
-    shader->state.boundary = R_W3BoundaryObject(entity);
+    shader->state.boundary = R_W3FogWeight(entity, model);
     shader->state.unshaded = (entity->flags & RF_NO_LIGHTING) != 0;
 
     MDLX_UseView(shader);

@@ -60,6 +60,7 @@ TEST(renderer_boundary_models, model_program_takes_the_weight_in_its_object_fog)
     T_NOT_NULL(strstr(BZ_FOW_OBJECT_GLSL, "vec3 lit = rgb * (1.0 - edge);"));
     T_NOT_NULL(strstr(BZ_FOW_OBJECT_GLSL, ": mix(explored, lit, f * 2.0 - 1.0);"));
     T_NOT_NULL(strstr(sd_model.FragmentBody, "apply_fow_object(col.rgb, fog, v_texcoord2.z)"));
+    T_NOT_NULL(strstr(sd_model.FragmentBody, "if (v_texcoord2.z < 0.0) col.rgb = apply_fow_terrain(col.rgb, fog, -1.0 - v_texcoord2.z);"));
     /* The model program has no varying to spare (gl_shader's 8): the weight rides with the fog coordinate. */
     T_NOT_NULL(strstr(sd_model.VertexBody, "v_texcoord2 = vec3((u_textureMatrix * worldPos4).xy, where.z);"));
     T_NOT_NULL(strstr(sd_model.VertexBody, "v_texcoord2 = vec3((u_textureMatrix * worldPos4).xy, u_boundary);"));

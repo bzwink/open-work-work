@@ -6996,6 +6996,37 @@ TEST(renderer_terrain, abyss_cliff_paints_low_corners_with_ground_and_high_corne
     ri.FS_ReadFile = read_file; texture_load_result = saved; cliff_model = NULL; tr.world = NULL;
 }
 
+/* A cave entrance brings the cliff type's ground as its floor: the corners of its cells take that tile, the flat ones
+ * before its mouth too, and no cliff is drawn there. The abyss (COrd) keeps off its flat cells. */
+bool R_W3TestCoverCells(war3map_t const *map, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+TEST(renderer_terrain, cave_entrance_paints_its_cells_with_the_cliffs_ground) {
+    enum { span = SEGMENT_SIZE + 1 };
+    war3mapVertex_t verts[span * span];
+    uint32_t grounds[] = { MAKEFOURCC('O','d','r','t'), MAKEFOURCC('L','g','r','s'), MAKEFOURCC('O','a','b','y') };
+    uint32_t cliffs[1];
+    war3map_t map = { .tileset = 'L', .custom = 1, .width = span, .height = span, .vertices = verts,
+        .grounds = grounds, .num_grounds = 3, .cliffs = cliffs, .num_cliffs = 1 };
+    war3map_t const *saved_world = tr.world;
+    int (*read_file)(cstring_t, void **) = ri.FS_ReadFile;
+    reset_registry(); R_SetMapAssetScope(NULL); tr.world = &map; ri.FS_ReadFile = test_texture_read; texture_file = "";
+    FOR_LOOP(abyss, 2) {
+        cliffs[0] = abyss ? MAKEFOURCC('C','O','r','d') : MAKEFOURCC('C','L','g','r');
+        /* A cave over cells 0 to 8 of rows 1 to 3, with its cliff in row 3; no cliff stands outside it. The
+         * corners right of it are level. */
+        FOR_LOOP(y, span) FOR_LOOP(x, span)
+            verts[x+y*span] = (war3mapVertex_t){ .level = y >= 4 && x <= 8 ? 2 : 0, .accurate_height = 8192 };
+        T_ASSERT(R_W3TestCoverCells(&map, 0, 1, 9, 3));
+        T_NULL(R_BuildMapSegmentCliffs(&map, 0, 0, 0));
+        T_EQ(verts[4+1*span].ground, abyss ? 0 : 1); /* the flat cells' front edge */
+        T_EQ(verts[4+3*span].ground, abyss ? 2 : 1); /* the cliff's foot */
+        T_EQ(verts[4+0*span].ground, 0);
+        T_EQ(verts[12+2*span].ground, 0);
+        R_W3ClearSpecialCutouts();
+        R_ResetCliffCache();
+    }
+    ri.FS_ReadFile = read_file; tr.world = saved_world;
+}
+
 /* The map editor's height brushes beside a cliff (_W3M_UpdateMapFile, then the next frame's rebuild). The cliff bake
  * paints its cliff's ground tile (CliffTypes.slk groundTile) onto the corners it covers in the drawn vertices, while
  * the map file keeps its own ground there. A hill raised away from the cliff rebuilds only its own segment; a raised

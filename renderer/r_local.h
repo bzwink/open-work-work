@@ -306,7 +306,8 @@ typedef struct modelState_s {
     int shadowmap;
     int fogOfWar;
     vec4_t geosetColor;
-    float boundary; /* BoundaryObject's weight, R_W3BoundaryObject: 1 draws this entity black where visible */
+    float boundary; /* BoundaryObject's weight, R_W3BoundaryObject: 1 draws this entity black where visible. -1 - weight
+                     * for a model that stands in for terrain and takes the ground's fog (R_W3FogWeight) */
     mat3_t uvMatrix;
     bool alphaKey;
     float alphaCutoff;

@@ -38,10 +38,13 @@ void R_ResetTerrainNormalCache(void);
 void R_ResetCliffCache(void);
 /* Visual-only terrain replacement cells covered by special war3map.doo doodads. */
 bool R_W3SpecialCellCovered(war3map_t const *map, uint32_t x, uint32_t y);
+bool R_W3CellDrawsGround(war3map_t const *map, uint32_t x, uint32_t y);
 void R_W3LoadSpecialCutouts(handle_t archive, war3map_t const *map);
 void R_W3ClearSpecialCutouts(void);
 void R_W3InvalidateSpecialModels(void);
 struct mdxModel_s const *R_W3SpecialModel(renderEntity_t const *entity, mat4_t const *transform);
+bool R_W3IsFittedModel(struct mdxModel_s const *model);
+float R_W3FogWeight(renderEntity_t const *entity, struct mdxModel_s const *model);
 /* Resolve MDX replaceable texture 11 from the local W3E cliff palette. */
 texture_t const *R_W3CliffReplacementAt(float world_x, float world_y);
 void R_FinishCliffs(void);
