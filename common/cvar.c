@@ -894,6 +894,8 @@ static void Cvar_InitOptions(void) {
               "units a selection and a control group hold, 1 to 64; the game may allow fewer (Warcraft III: 12 or 24)");
     Cvar_GetD("cl_box_army",      "0",                 CVAR_ARCHIVE | CVAR_UI | CVAR_USERINFO,
               "1=a drag box over fighting units leaves workers out; holding Ctrl takes them too");
+    Cvar_GetD("cl_autocast_on",   "0",                 CVAR_ARCHIVE | CVAR_UI | CVAR_USERINFO,
+              "1=your units' automatic abilities (repair, healing, arrows) start switched on, also in a loaded game");
     Cvar_GetD("r_player_colors",  "0",                 CVAR_ARCHIVE | CVAR_UI,
               "player colour palette of tinted names and markers: 0=classic (1.29.2), 1=reforged; each player's own");
     Cvar_GetD("r_health_bar_colors", "0",              CVAR_ARCHIVE | CVAR_UI,

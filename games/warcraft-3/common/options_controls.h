@@ -139,6 +139,7 @@ typedef enum {
     OPTC_SELECT_24,
     OPTC_BOX_ARMY,
     OPTC_QUICK_CAST,
+    OPTC_AUTOCAST_ON,
     /* Multiplayer (docs/games/warcraft-3/ally-plans.md) */
     OPTC_ALLY_CURSORS,
     OPTC_ALLY_ORDERS,
@@ -201,6 +202,7 @@ static optionsControl_t const options_controls[OPTC_COUNT] = {
     [OPTC_SELECT_24] = { "cl_selection_limit", OPT_CHECK, 24, "Select up to 24 units at once", opt_selection, 2 }, /* off: 12 (issue #2966) */
     [OPTC_BOX_ARMY] = { "cl_box_army", OPT_CHECK, 0, "A drag box leaves workers out" }, /* issue #2965 */
     [OPTC_QUICK_CAST] = { "cl_quick_cast", OPT_CHECK, 0, "Spell hotkeys cast at the cursor" }, /* issue #569 */
+    [OPTC_AUTOCAST_ON] = { "cl_autocast_on", OPT_CHECK, 0, "Automatic abilities start switched on" },
 
     [OPTC_ALLY_CURSORS] = { "cl_ally_cursors", OPT_CHECK, 1, "Their cursors" },
     [OPTC_ALLY_ORDERS] = { "cl_ally_orders", OPT_CHECK, 1, "Their next orders and buildings" },

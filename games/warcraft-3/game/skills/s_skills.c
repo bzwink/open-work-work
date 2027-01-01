@@ -2,6 +2,7 @@
 #include "s_form_autocast.h"
 #include "s_ai_stance.h"
 #include "player/ally_plans.h"
+#include "player/autocast_pref.h"
 
 #ifdef WC3_DEBUG_AUTOCAST
 int G_AutocastDebugLevel(void) {
@@ -1580,8 +1581,10 @@ bool G_SetUnitAutocast(edict_t *ent, uint32_t code, bool enabled) {
 /* An autocast's own on or off order. Fix (#3096): 1.29.2 refuses the one that changes nothing and a unit without the
  * ability (order-table.j); "barkskinoff" and "replenishlifeoff" were taken from every unit, switched off or not. */
 bool S_AutocastOrder(edict_t *ent, uint32_t code, bool on) {
-    return G_UnitAbilityLevel(ent, code) && G_UnitAbilityResearchAvailable(ent, code) &&
-        G_UnitAutocastIsOn(ent, code) != on && G_SetUnitAutocast(ent, code, on);
+    if (!G_UnitAbilityLevel(ent, code) || !G_UnitAbilityResearchAvailable(ent, code) ||
+        G_UnitAutocastIsOn(ent, code) == on || !G_SetUnitAutocast(ent, code, on)) return false;
+    G_KeepAutocastChoice(ent, on);
+    return true;
 }
 
 /* Dispatch the selected alias directly, including runtime-added abilities absent from UnitAbilities. Fix (#1610): an

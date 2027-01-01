@@ -113,6 +113,7 @@ their own and no cvar row: Game Port and Display in the main menu, Game Speed an
 | Interface | Selecting and casting: Select up to 24 units at once | checkbox | on | `cl_selection_limit` |
 | Interface | Selecting and casting: A drag box leaves workers out | checkbox | off | `cl_box_army` |
 | Interface | Selecting and casting: Spell hotkeys cast at the cursor | checkbox | off | `cl_quick_cast` |
+| Interface | Selecting and casting: Automatic abilities start switched on | checkbox | off | `cl_autocast_on` |
 | Multiplayer | Show me what my allies are planning: Their cursors | checkbox | on | `cl_ally_cursors` |
 | Multiplayer | Show me what my allies are planning: Their next orders and buildings | checkbox | on | `cl_ally_orders` |
 | Multiplayer | Show me what my allies are planning: Their selections | checkbox | on | `cl_ally_selections` |
