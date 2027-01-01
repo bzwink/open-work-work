@@ -26,7 +26,7 @@ behave differently.
 - Single-player save and load with [automatic saves](automatic-saves.md), cinematics, music, unit voices and the score
   screen.
 - [Free cursor aiming and command shortcuts](gamepad-controls.md#free-cursor-and-command-shortcuts) on controllers,
-  optional Steam Controller layouts and [HDR on Linux](../../video-and-graphics-options.md#hdr-calibration).
+  optional Steam Controller layouts and [HDR on Linux and Macs with Apple silicon](../../video-and-graphics-options.md#hdr-calibration).
 - Map scripts can run deeply recursive functions, change ability tooltips by rank and adjust sound groups
   per player. The [Trigger Editor](../../editor/triggers.md) lets map authors create rules with blocks.
 

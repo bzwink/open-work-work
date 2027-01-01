@@ -123,7 +123,8 @@ own CPU core beside the drawing. The figures are this engine's own, before and a
       <img src="docs/images/v0.4.0/pr-290-water-after.jpg" alt="Enhanced water on a coast, mirroring the sky and foaming at the beach" /><br>
       <b>Enhanced lighting, water and sound.</b> Optional per-pixel lighting and reflective water, FPS limit, FSR 1
       upscaling, FXAA and sharpening, and separate volumes for music, effects, voice and ambience.
-      Compatible Linux displays also support <a href="docs/video-and-graphics-options.md#hdr-calibration">HDR calibration</a>.
+      <a href="docs/video-and-graphics-options.md#hdr-calibration">HDR</a> works on compatible displays on Linux
+      and Macs with Apple silicon. Macs can also use <a href="docs/video-and-graphics-options.md#post-processing">MetalFX upscaling</a>.
     </td>
     <td valign="top">
       <img src="docs/images/v0.4.0/pr-200-toolbar-after.jpg" alt="The map editor on Meadows with its toolbar and terrain palette" /><br>
