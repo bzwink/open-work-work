@@ -219,7 +219,7 @@ bool gs_apply(shaderProg_t *prog, const void *state) {
     GLsizei count = (GLsizei)counts[i];
     size_t bytes = gs_type_size(u->type) * counts[i];
     if (loc < 0) continue;
-    uint32_t bit = UINT32_C(1) << i;
+    uint64_t bit = UINT64_C(1) << i;
     if (prog->cache && (prog->valid & bit) && prog->counts[i] == counts[i] &&
         !memcmp((char *)prog->cache + u->offset, data, bytes)) continue;
     switch (u->type) {

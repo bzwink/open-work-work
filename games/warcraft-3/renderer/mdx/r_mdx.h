@@ -257,6 +257,15 @@ typedef struct mdxTexture_s {
     texture_t const *resolved; /* cached R_FindTextureByID(texid) from load time */
 } mdxTexture_t;
 
+/* What a layer of a Reforged model (MDX 1800) has beside its colour texture. */
+typedef enum {
+    MDX_MAP_NORMAL,   /* x and y; y up */
+    MDX_MAP_ORM,      /* occlusion, roughness, metal, and in alpha how much of the team's colour shows */
+    MDX_MAP_EMISSIVE, /* light of its own */
+    MDX_MAP_TEAM,     /* the team's colour, a replaceable texture */
+    MDX_MAP_COUNT,
+} mdxLayerMap_t;
+
 typedef struct mdxMaterialLayer_s {
     BLEND_MODE blendMode;
     mdxGeoFlags_t flags;
@@ -266,6 +275,11 @@ typedef struct mdxMaterialLayer_s {
     float staticAlpha;
     mdxKeyTrack_t *alpha; // float
     mdxKeyTrack_t *flipbook; // int
+    bool hd; /* drawn with `maps`, TEXS indices or UINT32_MAX; never in a classic model */
+    uint32_t maps[MDX_MAP_COUNT];
+    mdxKeyTrack_t *frames[MDX_MAP_COUNT]; /* int, the flipbook of a map, or NULL */
+    float emissive; /* strength of the emissive map, where `glow` does not say it */
+    mdxKeyTrack_t *glow; // float
 } mdxMaterialLayer_t;
 
 typedef struct mdxMaterial_s {
@@ -446,6 +460,15 @@ typedef struct {
     uint32_t count; /* nodes; 1, or more than MAX_SKIN_BONES */
 } mdxPaletteEntry_t;
 
+#define MDX_VERSION_CLASSIC 800 // MDX version of every model of 1.29.2
+#define MDX_VERSION_REFORGED 1800 // MDX version of every model of Reforged 3.0.1
+
+/* A Reforged vertex's bones, by their place in BONE, which is their node id, and weights adding up to 255. */
+typedef struct {
+    uint16_t bone[MAX_SKIN_BONES];
+    uint16_t weight[MAX_SKIN_BONES];
+} mdxBoneSkin_t;
+
 typedef struct mdxGeoset_s {
     vec3_t *vertices;
     vec3_t *normals;
@@ -455,6 +478,8 @@ typedef struct mdxGeoset_s {
     mdxGeosetAnim_t *geosetAnim;
 //    mdxVertexSkin_t *skinning;
     int *matrices;
+    mdxBoneSkin_t *skin; /* one per vertex in a Reforged model, which then draws by it in place of the matrix groups */
+    int lod; /* level of detail, 0 the finest; only one is kept (MDLX_DropFarGeosets) */
     mdxPaletteEntry_t *matrixPalette;
     int *primitiveTypes;
     int *primitiveCounts;
@@ -751,6 +776,9 @@ typedef struct mdxLayerState_s {
     bool translucent; /* instance tint alpha below one: opaque layers blend */
     bool additive; /* RF_ADDITIVE: every layer adds onto the scene, weighted by its alpha */
     bool unshaded;
+    uint32_t team; /* whose colour a Reforged layer shows */
+    float glow; /* strength of its emissive map */
+    uint32_t frame; /* for the flipbooks of its maps */
 } mdxLayerState_t;
 /* One entity's draw: the scene-array entry (cache identity), the entity actually drawn (an animation
  * remap may substitute a stack copy) and its resolved model and world transform. */
@@ -781,6 +809,7 @@ static inline vec3_t MDLX_OrderPivot(mdxModel_t const *model, uint32_t node) {
     return node < (uint32_t)model->num_pivots ? model->pivots[node] : (vec3_t){ 0 };
 }
 bool MDLX_ApplyLayerState(mdxLayerState_t const *state);
+float MDLX_EvaluateLayerGlow(mdxModel_t const *model, mdxMaterialLayer_t const *layer, uint32_t frame);
 void MDLX_ResetGeosetState(modelProg_t *shader, bool forceUnshaded);
 int MDLX_ShadowMode(void);
 void MDLX_SetViewState(modelProg_t *shader);

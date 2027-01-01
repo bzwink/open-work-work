@@ -19,6 +19,7 @@
     "const int SURFACE_ATLAS = 3;\nconst int WATER_ENHANCED = 1;\n"
 
 #include "renderer/r_enhanced.h"
+#include "renderer/r_enhanced_surface.h"
 
 /* Enhanced fog: the haze colour and visibility of an aerial-perspective curve over the authored start, end and colour
  * (docs/video-and-graphics-options.md#enhanced-lighting). Before frag() in every program that uses BZ_SCENE_FOG_GLSL;
@@ -153,6 +154,12 @@ shaderBindStats_t R_GetShaderBindStats(void);
 #define BZ_LOCAL_SHADOW_REACH 6.0 // ratio; a light 90 over the ground casts 540 to each side
 #define BZ_LOCAL_SHADOW_NEAR 6.0 // world units under the light
 #define BZ_LOCAL_SHADOW_FAR 1000.0 // world units under the light
+
+/* The maps of a model layer that has them (modelState_t.materialMaps). */
+#define BZ_ORM_UNIT 7 // texture unit of its occlusion, roughness, metal and team colour map
+#define BZ_NORMAL_UNIT 8 // texture unit of its normal map
+#define BZ_EMISSIVE_UNIT 9 // texture unit of its emissive map
+#define BZ_TEAM_UNIT 10 // texture unit of the team's colour for such a layer
 
 typedef enum {
     R_MODEL_LIGHT_OMNI,

@@ -56,6 +56,31 @@ static void *mdx_copy(void const *data, size_t size) {
     return data && size ? memcpy(ri.MemAlloc((long)size), data, size) : NULL;
 }
 
+/* Puts a Reforged vertex's own bones into the palette; `place` remembers each bone's, -1 for none yet. */
+static bool mdx_use_skin(mdxGeoset_t *geoset, mdxBoneSkin_t const *skin, short *place) {
+    bool fits = true;
+    FOR_LOOP(i, MAX_SKIN_BONES) {
+        if (!skin->weight[i]) continue;
+        uint32_t const bone = MIN(skin->bone[i], MDX_MAX_NODES - 1);
+        if (place[bone] < 0) place[bone] = (short)mdx_palette_place(geoset, (mdxPaletteEntry_t){ (int)bone, 1 });
+        fits &= place[bone] >= 0;
+    }
+    return fits;
+}
+
+static bool mdx_fits_palette(mdxGeoset_t const *geo) {
+    bool used[MDX_MAX_NODES] = { 0 };
+    uint32_t count = 0;
+    if (!geo->skin) return geo->num_matrices <= MDX_MATRIX_PALETTE; /* an entry stands for one or more */
+    FOR_LOOP(v, geo->num_vertices) FOR_LOOP(i, MAX_SKIN_BONES) {
+        uint32_t const bone = MIN(geo->skin[v].bone[i], MDX_MAX_NODES - 1);
+        if (!geo->skin[v].weight[i] || used[bone]) continue;
+        used[bone] = true;
+        count++;
+    }
+    return count <= MDX_MATRIX_PALETTE;
+}
+
 /* A mesh that refers to more matrices than one draw holds (MDX_MATRIX_PALETTE) becomes several, one after the other: the
  * first keeps the triangles whose matrices fit, its copy takes the rest and is looked at next. Every copy keeps all the
  * vertices and groups, as the number of groups decides how normals are lit (u_manyGroups). Four stock models have such
@@ -65,14 +90,18 @@ void MDX_SplitGeosets(mdxModel_t *model) {
     FOR_EACH_LIST(mdxGeoset_t, geo, model->geosets) {
         uint32_t count;
         int kept = 0;
-        if (geo->num_matrices <= MDX_MATRIX_PALETTE || !geo->triangles) continue; /* an entry stands for one or more */
+        short place[MDX_MAX_NODES];
+        if (!geo->triangles || mdx_fits_palette(geo)) continue;
+        memset(place, 0xff, sizeof(place));
         mdxSkinGroup_t *groups = mdx_read_groups(geo, &count);
         geo->matrixPalette = ri.MemAlloc(sizeof(*geo->matrixPalette) * MDX_MATRIX_PALETTE);
         geo->num_matrixPalette = 0;
         for (bool fits = true; kept + 2 < geo->num_triangles; kept += 3) {
             FOR_LOOP(i, 3) {
                 int const vertex = (uint16_t)geo->triangles[kept + i];
-                if (vertex < geo->num_vertices) fits &= mdx_use_group(geo, mdx_vertex_group(geo, vertex, groups, count));
+                if (vertex >= geo->num_vertices) continue;
+                fits &= geo->skin ? mdx_use_skin(geo, geo->skin + vertex, place)
+                                  : mdx_use_group(geo, mdx_vertex_group(geo, vertex, groups, count));
             }
             if (!fits) break;
         }
@@ -85,6 +114,7 @@ void MDX_SplitGeosets(mdxModel_t *model) {
         rest->vertices = mdx_copy(geo->vertices, verts * sizeof(*geo->vertices));
         rest->normals = mdx_copy(geo->normals, (size_t)geo->num_normals * sizeof(*geo->normals));
         rest->texcoord = mdx_copy(geo->texcoord, (size_t)geo->num_texcoord * MAX(1, geo->num_texcoordChannels) * sizeof(*geo->texcoord));
+        rest->skin = mdx_copy(geo->skin, geo->skin ? verts * sizeof(*geo->skin) : 0);
         rest->vertexGroups = mdx_copy(geo->vertexGroups, (size_t)geo->num_vertexGroups);
         rest->matrices = mdx_copy(geo->matrices, (size_t)geo->num_matrices * sizeof(*geo->matrices));
         rest->matrixGroupSizes = mdx_copy(geo->matrixGroupSizes, (size_t)geo->num_matrixGroupSizes * sizeof(*geo->matrixGroupSizes));
@@ -98,8 +128,37 @@ void MDX_SplitGeosets(mdxModel_t *model) {
     }
 }
 
+static void mdx_pack_skinned(mdxGeoset_t *geoset, vertex_t *vertices) {
+    short place[MDX_MAX_NODES];
+    memset(place, 0xff, sizeof(place));
+    geoset->matrixPalette = ri.MemAlloc(sizeof(*geoset->matrixPalette) * MDX_MATRIX_PALETTE);
+    geoset->num_matrixPalette = 0;
+    FOR_LOOP(i, geoset->num_triangles) {
+        int const vertex = (uint16_t)geoset->triangles[i];
+        if (vertex < geoset->num_vertices) mdx_use_skin(geoset, geoset->skin + vertex, place);
+    }
+    if (!geoset->num_matrixPalette) mdx_palette_place(geoset, (mdxPaletteEntry_t){ 0, 1 });
+    FOR_LOOP(v, geoset->num_vertices) {
+        mdxBoneSkin_t const *skin = geoset->skin + v;
+        uint32_t order[MAX_SKIN_BONES] = { 0, 1, 2, 3 };
+        vertices[v] = (vertex_t){ .position = geoset->vertices[v], .normal = geoset->normals[v],
+                                  .texcoord = geoset->texcoord[v], .color = COLOR32_WHITE };
+        /* The shader takes a first weight of 1 as the only one, so the heaviest goes first. */
+        FOR_LOOP(i, MAX_SKIN_BONES) if (skin->weight[i] > skin->weight[order[0]]) { order[i] = order[0]; order[0] = i; }
+        FOR_LOOP(i, MAX_SKIN_BONES) {
+            uint32_t const from = order[i], bone = MIN(skin->bone[from], MDX_MAX_NODES - 1);
+            vertices[v].skin[i] = (uint8_t)MAX(0, place[bone]);
+            vertices[v].boneWeight[i] = (uint8_t)MIN(skin->weight[from], 255);
+        }
+    }
+}
+
 /* Keep geoset-local palette indices while packing every stream into the shared vertex format. */
 static void mdx_pack_vertices(mdxGeoset_t *geoset, vertex_t *vertices) {
+    if (geoset->skin) {
+        mdx_pack_skinned(geoset, vertices);
+        return;
+    }
     uint32_t count;
     mdxSkinGroup_t *groups = mdx_read_groups(geoset, &count);
     bool *used = ri.MemAlloc((long)count);

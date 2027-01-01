@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define GL_SHADER_VERSION "1.1.0"
-#define MAX_SHADER_UNIFORMS 32 // uniforms; bounds descriptor, locations and validity mask
+#define MAX_SHADER_UNIFORMS 48 // uniforms; bounds descriptor, locations and validity mask
 #define MAX_SHADER_ATTRIBS 8 // attributes; bounds the declared vertex interface
 #define MAX_SHADER_SHARED 8 // varyings; bounds the inter-stage interface
 
@@ -44,7 +44,8 @@ typedef struct shaderProg_s {
   GLint locs[MAX_SHADER_UNIFORMS];
   void *cache, *scratch;
   size_t state_size;
-  uint32_t valid, counts[MAX_SHADER_UNIFORMS];
+  uint64_t valid;
+  uint32_t counts[MAX_SHADER_UNIFORMS];
   gs_allocator_t memory;
 } shaderProg_t;
 

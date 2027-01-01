@@ -4,6 +4,7 @@
 #define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
 #define GL_COMPRESSED_RGBA_S3TC_DXT3_EXT 0x83F2
 #define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT 0x83F3
+#define DDS_FOURCC_ATI2 0x32495441u // 'ATI2': two channels, used for normal maps
 
 texture_t const *dds = NULL;
 
@@ -28,7 +29,7 @@ static void DDS_ParsePixelFormat(uint8_t const *buf, uint32_t *flags, uint32_t *
 static void DDS_UnsupportedOnce(void) {
     static bool warned;
     if (!warned) {
-        fprintf(stderr, "BC4U/BC4S/ATI2/BC55/R8G8_B8G8/G8R8_G8B8/UYVY-packed/YUY2-packed unsupported\n");
+        fprintf(stderr, "BC4U/BC4S/BC5S/R8G8_B8G8/G8R8_G8B8/UYVY-packed/YUY2-packed unsupported\n");
         warned = true;
     }
 }
@@ -70,6 +71,8 @@ texture_t *R_LoadTextureDDS(handle_t data, uint32_t filesize) {
                     ri.MemFree(texture);
                     return NULL;
             }
+        } else if (fourcc == DDS_FOURCC_ATI2) {
+            format = GL_COMPRESSED_RG_RGTC2; blockSize = 16;
         } else {
             DDS_UnsupportedOnce();
             R_DeleteGLTextures(1, &texture->texid);
@@ -88,6 +91,9 @@ texture_t *R_LoadTextureDDS(handle_t data, uint32_t filesize) {
                 R_DeleteGLTextures(1,&texture->texid); ri.MemFree(texture); return NULL;
             }
             R_Call(glCompressedTexImage2D, GL_TEXTURE_2D, i, format, w, h, 0, size, buf + pixelOffset + offset);
+            /* A DXT block ends with its two colours, 5/6/5 bits with red on top, and four bytes of indices. */
+            uint8_t const *ends = buf + pixelOffset + offset + size - 8;
+            texture->redless = i && format != GL_COMPRESSED_RG_RGTC2 && ends[1] < 8 && ends[3] < 8;
             offset += size;
             w=MAX(1,w/2); h=MAX(1,h/2);
         }

@@ -492,12 +492,14 @@ static void test_texparamf(GLenum target, GLenum name, GLfloat value) { (void)ta
 #define glGetFloatv test_getfloat
 #define glTexParameterf test_texparamf
 #undef glTexImage2D
+#undef glCompressedTexImage2D
 #undef glGenTextures
 #undef glBindTexture
 #undef glActiveTexture
 #undef glTexParameteri
 #undef glDeleteTextures
 #define glTexImage2D test_teximage
+#define glCompressedTexImage2D(...) ((void)0)
 #define glGenTextures test_gentex
 #define glBindTexture test_bindtex
 #define glActiveTexture test_activetex
@@ -3274,6 +3276,7 @@ TEST(renderer_model, mdx_geoset_with_one_group_shares_its_vertices_between_the_g
 }
 
 #include "tests/test_renderer_bone_groups.inc"
+#include "tests/test_renderer_mdx_reforged.inc"
 
 TEST(renderer_model, map_scope_precedes_base_model_and_clears_at_boundary) {
     model_t *first, *second;

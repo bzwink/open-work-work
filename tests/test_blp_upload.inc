@@ -80,6 +80,23 @@ TEST(renderer_texture, cut_off_uncompressed_dds_is_refused) {
     T_EQ(upload_count, 0);
 }
 
+/* The last mip level is a picture's mean. Where an ORM map's has no red it has no occlusion to darken a model by. */
+TEST(renderer_texture, a_dds_without_red_has_no_occlusion) {
+    uint8_t file[128 + 2 * 16] = { 'D', 'D', 'S', ' ', 124, 0, 0, 0, 7, 16, 10, 0, 1, 0, 0, 0, 2 };
+    file[28] = 2, file[76 + 4] = 4;
+    memcpy(file + 76 + 8, "DXT5", 4);
+    file[128 + 9] = file[128 + 11] = 0xf8; /* red in the first level alone: a spot too small for the mean */
+    ri.MemAlloc = test_alloc; ri.MemFree = test_free;
+    for (uint32_t red = 0; red < 2; red++) {
+        file[144 + 9] = red ? 0xf8 : 0x07;
+        texture_t *orm = R_LoadTextureDDS(file, sizeof(file));
+        T_NOT_NULL(orm);
+        T_FEQ(R_MapOcclusion(orm), red ? BZ_MAP_OCCLUSION : 0.0f, 0.001f);
+        test_free(orm);
+    }
+    T_FEQ(R_MapOcclusion(NULL), 0.0f, 0.001f);
+}
+
 /* Split the JPEG after SOI to exercise the shared header and a non-contiguous mip payload. */
 TEST(renderer_texture, blp1_jpeg_upload_owns_only_texture_and_join_buffer) {
     struct {
