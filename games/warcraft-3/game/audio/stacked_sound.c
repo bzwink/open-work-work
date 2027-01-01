@@ -10,6 +10,11 @@
  * - 3D stacked sounds (StreamLoop, LakeLoop, WavesLoop) pan toward the nearest region; 2D weather sounds
  *   (AmbientSoundRain, AmbientSoundTestWind) play centered with no distance attenuation.
  *
+ * The doodads' loops (Doodads.slk soundLoop) go the same way when their row has NODUPLICATES and a DistanceCutoff, as
+ * all of AmbienceSounds.slk's do: one loop per sound, at the nearest doodad. Each played by itself up to 3000 away, and
+ * the ten waterfalls of NightElf06Interlude together drowned its voices. A building's construction loop
+ * (BuildingSoundLabel) has the same flag and 2500, and is shared too, on the effects bus.
+ *
  * Each distinct active sound index owns one model-less carrier edict. G_RunStackedAmbientSounds advances
  * every viewing machine's fade envelope once per server frame; G_CustomizeStackedAmbient reads that state
  * without mutating game state when building each machine's snapshot.
@@ -20,6 +25,7 @@
 #include "common/stb_slk.h"
 #include "core/machine.h"
 #include "core/map_media.h"
+#include "g_minimap_markers.h"
 #include "g_unitrow.h"
 #include "session/save_bytes.h"
 
@@ -58,6 +64,7 @@ typedef struct {
     float volume[STACKED_MAX_MACHINES];
     vec2_t origin[STACKED_MAX_MACHINES];
     uint8_t positioned[STACKED_MAX_MACHINES];
+    bool effects[STACKED_MAX_MACHINES]; /* each viewer's nearest source determines the volume slider */
 } stackedCarrier_t;
 
 typedef struct {
@@ -71,6 +78,7 @@ typedef struct {
     float volume;
     vec2_t origin;
     bool positioned;
+    bool effects;
 } viewerTarget_t;
 
 static slkField_t const weather_sound_schema[] = {
@@ -83,6 +91,8 @@ static stackedRegion_t *regions;
 static uint32_t region_count;
 static uint32_t region_cap;
 static stackedCarrier_t carriers[STACKED_MAX_CARRIERS];
+static edict_t const *singles[MAX_GAME_ENTITIES]; /* this frame's doodads and buildings with a loop of that kind */
+static uint32_t single_count;
 static weatherSoundRow_t *weather_rows;
 static uint32_t weather_row_count;
 static bool weather_rows_loaded;
@@ -257,32 +267,50 @@ static stackedCarrier_t *G_FindOrCreateCarrier(int32_t sound_index) {
     return free_slot;
 }
 
-static void G_ConsiderBox(viewerTarget_t *best, vec2_t cam, box2_t const *bounds, bool by_position,
-                          bool positioned, float volume, float cutoff) {
+static void G_ConsiderBox(viewerTarget_t *best, vec2_t cam, stackedRegion_t const *source, bool effects) {
     vec2_t nearest = cam;
     float dist_sq = 0.0f;
-    if (by_position) {
+    if (source->by_position) {
+        box2_t const *bounds = &source->bounds;
         nearest.x = MAX(bounds->min.x, MIN(cam.x, bounds->max.x));
         nearest.y = MAX(bounds->min.y, MIN(cam.y, bounds->max.y));
         float const dx = cam.x - nearest.x, dy = cam.y - nearest.y;
         dist_sq = dx * dx + dy * dy;
-        if (dist_sq > cutoff * cutoff) return;
+        if (dist_sq > source->cutoff * source->cutoff) return;
     }
     if (!best->in_range || dist_sq < best->best_dist_sq) {
         best->in_range = true;
         best->best_dist_sq = dist_sq;
-        best->volume = volume;
+        best->volume = source->volume;
         best->origin = nearest;
-        best->positioned = positioned;
+        best->positioned = source->positioned;
+        best->effects = effects;
     }
 }
 
-static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, vec2_t cam) {
+/* A doodad or building whose loop the carrier of its sound plays. */
+static bool G_IsSingleLoop(edict_t const *ent) {
+    if (!ent->inuse || G_SoundIndexSingleCutoff(ent->s.sound) <= 0.0f) return false;
+    if (ent->s.flags & EF_SOUND_AMBIENT) return ent->svflags & SVF_STATIC_SCENERY;
+    return G_UnitIsStructure(ent);
+}
+
+static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, uint32_t player, vec2_t cam) {
     viewerTarget_t best = { 0 };
+    float const range = G_SoundIndexSingleCutoff(c->sound_index);
+    FOR_LOOP(i, single_count) {
+        edict_t const *ent = singles[i];
+        if (ent->s.sound != c->sound_index) continue;
+        if (Vector2_distance(&cam, &ent->s.origin2) > range) continue;
+        if (G_IsRecalled(player, ent) || !G_SnapshotCanSeeEntity(player, ent)) continue;
+        stackedRegion_t const spot = { .bounds = { ent->s.origin2, ent->s.origin2 }, .by_position = true,
+            .positioned = true, .volume = G_SoundIndexVolume(c->sound_index), .cutoff = range };
+        G_ConsiderBox(&best, cam, &spot, !(ent->s.flags & EF_SOUND_AMBIENT));
+    }
     FOR_LOOP(i, region_count) {
         stackedRegion_t const *r = &regions[i];
         if (r->sound_index != c->sound_index) continue;
-        G_ConsiderBox(&best, cam, &r->bounds, r->by_position != 0, r->positioned != 0, r->volume, r->cutoff);
+        G_ConsiderBox(&best, cam, r, false);
     }
     FOR_LOOP(i, MAX_WEATHER_EFFECTS) {
         gweather_t const *w = level.weather_effects + i;
@@ -295,7 +323,9 @@ static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, v
         float const volume = row ? G_JassSoundGainForVolume(lroundf(row->Volume)) : 1.0f;
         float const cutoff = row && row->DistanceCutoff > 0.0f ? row->DistanceCutoff : STACKED_WEATHER_CUTOFF;
         bool const positioned = G_SoundRowHasFlag(row, "WANT3D");
-        G_ConsiderBox(&best, cam, &w->bounds, true, positioned, volume, cutoff);
+        stackedRegion_t const weather = { .bounds = w->bounds, .by_position = true, .positioned = positioned,
+            .volume = volume, .cutoff = cutoff };
+        G_ConsiderBox(&best, cam, &weather, false);
     }
     float fade = c->fade[machine];
     if (best.in_range) {
@@ -303,6 +333,7 @@ static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, v
         c->volume[machine] = best.volume;
         c->origin[machine] = best.origin;
         c->positioned[machine] = best.positioned ? 1 : 0;
+        c->effects[machine] = best.effects;
     } else if (fade > 0.0f) {
         fade = MAX(0.0f, fade - (float)FRAMETIME / STACKED_FADE_OUT_MS);
     }
@@ -311,6 +342,14 @@ static void G_EvaluateCarrierForMachine(stackedCarrier_t *c, uint32_t machine, v
 
 void G_RunStackedAmbientSounds(void) {
     FOR_LOOP(i, STACKED_MAX_CARRIERS) carriers[i].touched = false;
+    single_count = 0;
+    FOR_LOOP(i, globals.num_edicts)
+        if (G_IsSingleLoop(g_edicts + i)) singles[single_count++] = g_edicts + i;
+    FOR_LOOP(i, single_count) {
+        stackedCarrier_t *c = G_FindOrCreateCarrier(singles[i]->s.sound);
+        if (!c) continue;
+        c->touched = true;
+    }
     FOR_LOOP(i, region_count) {
         if (regions[i].sound_index <= 0 || regions[i].sound_index >= MAX_SOUNDS) continue;
         stackedCarrier_t *c = G_FindOrCreateCarrier(regions[i].sound_index);
@@ -338,7 +377,7 @@ void G_RunStackedAmbientSounds(void) {
         seen_machines |= 1u << machine;
         vec2_t const cam = { client->ps.vieworigin.x, client->ps.vieworigin.y };
         FOR_LOOP(k, STACKED_MAX_CARRIERS)
-            if (carriers[k].inuse) G_EvaluateCarrierForMachine(&carriers[k], machine, cam);
+            if (carriers[k].inuse) G_EvaluateCarrierForMachine(&carriers[k], machine, client->ps.number, cam);
     }
     FOR_LOOP(k, STACKED_MAX_CARRIERS) {
         stackedCarrier_t *c = &carriers[k];
@@ -356,9 +395,10 @@ void G_RunStackedAmbientSounds(void) {
         if (!G_CarrierEdictAlive(c)) {
             c->ent = G_Spawn();
             c->ent_spawn_time = c->ent ? c->ent->spawn_time : 0;
-            if (c->ent) c->ent->s.flags |= EF_SOUND_AMBIENT;
         }
-        if (c->ent) c->ent->s.sound = any_audible ? (uint16_t)c->sound_index : 0;
+        if (!c->ent) continue;
+        c->ent->s.flags |= EF_SOUND_AMBIENT;
+        c->ent->s.sound = any_audible ? (uint16_t)c->sound_index : 0;
     }
 }
 
@@ -376,7 +416,10 @@ bool G_IsStackedAmbientCarrier(edict_t const *ent) {
 
 void G_CustomizeStackedAmbient(gameClient_t const *viewer, edict_t const *ent, entityState_t *state) {
     stackedCarrier_t const *c = G_FindCarrierByEdict(ent);
-    if (!c) return;
+    if (!c) {
+        if (G_IsSingleLoop(ent)) state->sound = 0;
+        return;
+    }
     uint32_t const machine = viewer ? G_ClientMachine(viewer) : STACKED_MAX_MACHINES;
     if (machine >= STACKED_MAX_MACHINES || c->fade[machine] <= 0.0f) {
         state->sound = 0;
@@ -385,7 +428,7 @@ void G_CustomizeStackedAmbient(gameClient_t const *viewer, edict_t const *ent, e
     float const gain = MAX(0.0f, MIN(1.0f, c->volume[machine] * c->fade[machine]));
     state->sound = (uint16_t)c->sound_index;
     state->sound_damp = (uint8_t)(255 - lrintf(gain * 255.0f));
-    state->flags |= EF_SOUND_AMBIENT;
+    SET_FLAG(state->flags, EF_SOUND_AMBIENT, !c->effects[machine]);
     if (c->positioned[machine]) {
         state->flags &= ~EF_SOUND_EVERYWHERE;
         state->origin2 = c->origin[machine];

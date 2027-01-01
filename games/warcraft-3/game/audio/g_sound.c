@@ -401,6 +401,13 @@ bool G_SoundLabelDescriptor(cstring_t alias, string_t path, size_t path_size,
     return true;
 }
 
+/* The DistanceCutoff of an index whose row allows no duplicates, 0 for any other. */
+float G_SoundIndexSingleCutoff(int index) {
+    soundPolicy_t const *policy = G_SoundIndexPolicy(index);
+    UnitAckSounds_t const *row = policy && (policy->flags & SOUND_NO_DUPLICATES) ? sound_index_row[index] : NULL;
+    return row && isfinite(row->DistanceCutoff) && row->DistanceCutoff > 0.0f ? row->DistanceCutoff : 0.0f;
+}
+
 float G_SoundLabelDistanceCutoff(cstring_t alias) {
     UnitAckSounds_t const *row = G_KeyedSound(alias);
     return row && isfinite(row->DistanceCutoff) && row->DistanceCutoff > 0.0f ? row->DistanceCutoff : 0.0f;
