@@ -65,7 +65,9 @@ full-screen triangle pair over `RBUF_TEMP1`:
 2. The upscale to the drawable: EASU (`r_upscale 1`), AMD FidelityFX Super Resolution 1's 12-tap edge-directed kernel,
    when the view is scaled; otherwise a bilinear copy where a pass is still needed. `r_upscale 2` runs Apple's MetalFX
    spatial scaler there instead (`metal/r_metal_upscale.m`), with less of `r_sharpen` after it, as it sharpens itself.
-   Without Metal, before macOS 13 or on a chip it does not support, 2 is FSR 1.
+   Without Metal, before macOS 13 or on a chip it does not support, 2 is FSR 1. If MetalFX cannot allocate its
+   output, FSR 1 keeps the original target. Only 1 and 2 request an upscaler at reduced resolution
+   (`renderer_post.metalfx_only_runs_for_a_requested_upscale`).
 3. RCAS (`r_sharpen`), FSR 1's sharpener, at the drawable size: `sharpness = exp2(-2 * (100 - r_sharpen) / 99)`.
 
 With nothing to do the view is blitted as before. The last pass keeps to the view's clip rectangle and the UI is drawn

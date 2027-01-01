@@ -44,7 +44,13 @@ bool R_MetalUpscale(unsigned from_id, unsigned to_id) {
                                                                                          mipmapped:NO];
                 d.usage = need;
                 d.storageMode = MTLStorageModePrivate;
-                to->tex = [mgl.dev newTextureWithDescriptor:d];
+                /* FSR needs the original target when the private allocation fails. */
+                id<MTLTexture> output = [mgl.dev newTextureWithDescriptor:d];
+                if (!output) {
+                    fprintf(stderr, "Metal: cannot allocate %dx%d MetalFX output, using FSR 1\n", (int)to->width, (int)to->height);
+                    return false;
+                }
+                to->tex = output;
             }
             s.colorTexture = from->tex;
             s.outputTexture = to->tex;

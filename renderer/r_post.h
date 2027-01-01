@@ -29,10 +29,11 @@ typedef struct { bool fxaa; int upscale, sharpen; } postSettings_t;
  * a copy, since the last pass must write the drawable's size. */
 static inline uint32_t R_PostPlan(postSettings_t set, size2_t size, size2_t native, postPass_t *pass, size2_t *out) {
     bool const scaled = size.width != native.width || size.height != native.height;
+    bool const upscale = scaled && (set.upscale == 1 || set.upscale == 2);
     uint32_t n = 0;
-    if (!set.fxaa && set.sharpen <= 0 && !(scaled && set.upscale >= 1)) return 0;
+    if (!set.fxaa && set.sharpen <= 0 && !upscale) return 0;
     if (set.fxaa) pass[n] = R_POST_FXAA, out[n++] = size;
-    if (scaled && set.upscale >= 1) pass[n] = R_POST_EASU, out[n++] = native;
+    if (upscale) pass[n] = R_POST_EASU, out[n++] = native;
     if (set.sharpen > 0) pass[n] = R_POST_RCAS, out[n++] = native;
     if (out[n - 1].width != native.width || out[n - 1].height != native.height) pass[n] = R_POST_COPY, out[n++] = native;
     return n;

@@ -339,7 +339,7 @@ bool R_PostComposite(postComposite_t const *in) {
     FOR_LOOP(i, n) {
         bool const last = i == n - 1;
         postTarget_t *const target = &post.pass[i % (R_POST_MAX_PASSES - 1)];
-        bool const apple = pass[i] == R_POST_EASU && set.upscale > 1 && R_PostMetalUpscale(target, src, sizes[i]);
+        bool const apple = pass[i] == R_POST_EASU && set.upscale == 2 && R_PostMetalUpscale(target, src, sizes[i]);
         if (apple) {
             src = target->tex, size = sizes[i];
             post.rcas.state.sharpness = R_PostSharpness(set.sharpen * R_POST_METALFX_SHARPEN); /* it sharpens itself */
