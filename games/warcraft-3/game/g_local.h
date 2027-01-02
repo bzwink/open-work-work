@@ -762,6 +762,7 @@ typedef struct {
     char name[MAX_PATHLEN];
     uint32_t *disabled_abilities; /* SetPlayerAbilityAvailable(false) rawcodes */
     uint32_t disabled_ability_count;
+    float handicap_damage; /* SetPlayerHandicapDamage less 1: so that 0 is as authored */
     size_t disabled_ability_capacity;
 } playerScript_t;
 

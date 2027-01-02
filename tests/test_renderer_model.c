@@ -14,8 +14,12 @@
 /* Without fs_reforged a texture has no art of its own, and binding a surface binds its texture. */
 texture_t const *R_ArtOf(texture_t const *texture) { return texture; }
 texture_t *R_LoadArt(cstring_t name) { return R_LoadTexture(name); }
-texture_t *R_LoadPlainArt(cstring_t name) { return R_LoadTexture(name); }
-bool R_ReforgedArt(void) { return false; }
+texture_t *R_LoadPlainArt(cstring_t name, reforgedGroup_t group) { (void)group; return R_LoadTexture(name); }
+uint32_t test_reforged_groups; /* test_renderer_forget.c, test_renderer_reforged_groups.c */
+bool R_ReforgedArt(void) { return test_reforged_groups != 0; }
+bool R_ReforgedGroup(reforgedGroup_t group) { return test_reforged_groups >> group & 1; }
+bool R_TakeArtSetting(void) { return false; }
+void R_ReleaseSamples(void) { }
 void R_LoadWaterArt(cstring_t stem, texture_t const **frames, uint32_t count) {
     PATHSTR name;
     FOR_LOOP(i, count) snprintf(name, sizeof(name), "%s%02u.blp", stem, (unsigned)i), frames[i] = R_LoadTexture(name);
@@ -2209,7 +2213,7 @@ TEST(renderer_model, mdx_loader_resolves_geoset_material_after_all_chunks) {
     { uint32_t size = (uint32_t)(p - block_size - sizeof(uint32_t)); memcpy(block_size, &size, sizeof(size)); }
 
     ri.MemAlloc = test_alloc; ri.MemFree = test_free; ri.error = test_error;
-    model = R_LoadModelMDLX(blob, (uint32_t)(p - blob));
+    model = R_LoadModelMDLX(blob, (uint32_t)(p - blob), "test.mdx");
     T_NOT_NULL(model);
     T_NOT_NULL(model->materials);
     T_NOT_NULL(model->materials->next);
@@ -2300,7 +2304,7 @@ TEST(renderer_model, mdx_ribb_loader_reads_emitter_tracks_and_nodes) {
     mdx_put_u32(&p, 0); mdx_put_f32(&p, 0.0f);
 
     ri.MemAlloc = test_alloc; ri.MemFree = test_free; ri.error = test_error;
-    model = R_LoadModelMDLX(blob, (uint32_t)(p - blob));
+    model = R_LoadModelMDLX(blob, (uint32_t)(p - blob), "test.mdx");
     T_NOT_NULL(model);
     ribbon = model->ribbons;
     T_NOT_NULL(ribbon);
@@ -2344,7 +2348,7 @@ TEST(renderer_model, mdx_prem_loader_preserves_model_emitter_fields_and_tracks) 
     mdx_put_u32(&p, 0); mdx_put_f32(&p, 1.0f);
 
     ri.MemAlloc = test_alloc; ri.MemFree = test_free; ri.error = test_error;
-    model = R_LoadModelMDLX(blob, (uint32_t)(p - blob));
+    model = R_LoadModelMDLX(blob, (uint32_t)(p - blob), "test.mdx");
     T_NOT_NULL(model);
     emitter = model->emitters1;
     T_NOT_NULL(emitter);
@@ -8055,7 +8059,7 @@ TEST(renderer_model, mdlx_release_ignores_null_model) {
         'V', 'E', 'R', 'S', 4, 0, 0, 0, 0x0F, 0x27, 0, 0,
     };
     ri.MemAlloc = test_alloc; ri.MemFree = test_free; ri.error = test_error;
-    mdxModel_t *mdx = R_LoadModelMDLX(unsupported, sizeof(unsupported));
+    mdxModel_t *mdx = R_LoadModelMDLX(unsupported, sizeof(unsupported), "test.mdx");
     T_NULL(mdx);
     MDLX_Release(mdx);
 }

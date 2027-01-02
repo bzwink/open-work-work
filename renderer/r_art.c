@@ -11,10 +11,20 @@
 
 cstring_t R_TextureName(texture_t const *texture);
 
-bool R_ReforgedArt(void) {
-    static int on = -1;
-    if (on < 0) on = ri.CvarString && atoi(ri.CvarString("fs_reforged", "0")) != 0;
-    return on;
+static uint32_t r_reforged_groups;
+
+bool R_ReforgedArt(void) { return r_reforged_groups != 0; }
+bool R_ReforgedGroup(reforgedGroup_t group) { return r_reforged_groups >> group & 1; }
+
+/* r_reforged_groups says what of the install is to be drawn, 0 when it does not open (Reforged_Apply). Names that stand for other files
+ * with the setting changed are forgotten on the side that redirects them, so a load finds the right one. */
+bool R_TakeArtSetting(void) {
+    uint32_t const groups = ri.CvarString ? (uint32_t)atoi(ri.CvarString("r_reforged_groups", "0")) : 0;
+    if (groups == r_reforged_groups) return false;
+    r_reforged_groups = UINT32_MAX;
+    R_ForgetArt(), R_ForgetModels();
+    r_reforged_groups = groups;
+    return true;
 }
 
 /* Quiet when there is no such file: most names have no emissive map. */
@@ -45,14 +55,14 @@ static texture_t *R_LoadMapped(cstring_t name) {
 }
 
 texture_t *R_LoadArt(cstring_t name) {
-    texture_t *texture = R_ReforgedArt() ? R_LoadMapped(name) : NULL;
+    texture_t *texture = R_ReforgedGroup(REFORGED_ENVIRONMENT) ? R_LoadMapped(name) : NULL;
     return texture ? texture : R_LoadTexture(name);
 }
 
-/* A picture Reforged keeps under the classic name, without maps: water, selection circles, the marks of spells. */
-texture_t *R_LoadPlainArt(cstring_t name) {
+/* A picture Reforged keeps under the classic name, without maps: water, selection circles. */
+texture_t *R_LoadPlainArt(cstring_t name, reforgedGroup_t group) {
     PATHSTR path;
-    if (!R_ReforgedArt() || snprintf(path, sizeof(path), BZ_REFORGED_PREFIX "%s", name) >= (int)sizeof(path))
+    if (!R_ReforgedGroup(group) || snprintf(path, sizeof(path), BZ_REFORGED_PREFIX "%s", name) >= (int)sizeof(path))
         return R_LoadTexture(name);
     return R_LoadTexture(path);
 }
@@ -60,11 +70,11 @@ texture_t *R_LoadPlainArt(cstring_t name) {
 /* The frames of a tileset's water, <stem>00.blp and on. Reforged's for the Barrens are one flat colour: it draws the
  * waves of every water from one normal map beside the frames, <stem>_Normal. */
 void R_LoadWaterArt(cstring_t stem, texture_t const **frames, uint32_t count) {
-    texture_t *waves = R_ReforgedArt() ? R_LoadMap(stem, (int)strlen(stem), "Normal") : NULL;
+    texture_t *waves = R_ReforgedGroup(REFORGED_ENVIRONMENT) ? R_LoadMap(stem, (int)strlen(stem), "Normal") : NULL;
     FOR_LOOP(i, count) {
         PATHSTR path;
         snprintf(path, sizeof(path), "%s%02u.blp", stem, i);
-        texture_t *frame = R_LoadPlainArt(path);
+        texture_t *frame = R_LoadPlainArt(path, REFORGED_ENVIRONMENT);
         if (!frame || frame == tr.texture[TEX_PLACEHOLDER]) fprintf(stderr, "Renderer: failed to load water frame %s\n", path);
         else if (waves) frame->normals = waves;
         frames[i] = frame;

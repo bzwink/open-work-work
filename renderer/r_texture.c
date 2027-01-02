@@ -1,8 +1,10 @@
 #include "r_local.h"
 #include "r_async.h"
 #include "r_blp.h"
+#include "r_game.h"
 #include "common/sys_lock.h"
 #include "stb/stb_image.h"
+#include "common/reforged_files.h"
 #include <ctype.h>
 
 /* Asset references may retain a .tga source name after conversion to BLP; actual TGA files take precedence. */
@@ -386,6 +388,31 @@ void R_ForgetTexture(cstring_t name) {
         Sys_MutexUnlock(&r_image_cache_lock);
         pp = &entry->next;
     }
+}
+
+/* With Reforged's art on, the name of an interface picture finds Reforged's file (R_GameAssetCandidate), which is then
+ * cached under its own name. */
+static bool R_IsRedirected(cstring_t name) {
+    PATHSTR other;
+    size_t const len = sizeof(BZ_REFORGED_PREFIX) - 1;
+    if (!strncasecmp(name, BZ_REFORGED_PREFIX, len)) name += len;
+    return *name && R_GameAssetCandidate(name, other, sizeof(other)) && !strncasecmp(other, BZ_REFORGED_PREFIX, len);
+}
+
+/* Such a picture leaves the cache under all its names, the one inside a map included, and so does a name without a file.
+ * The others stay, for Reforged's files have names of their own, and only forget which art stands for them. */
+void R_ForgetArt(void) {
+    PATHSTR name;
+    for (rImageCacheEntry_t *entry = r_image_cache; entry; entry = entry->next) entry->texture->art = NULL;
+    for (rImageCacheEntry_t *entry = r_image_cache; entry; entry = entry->next)
+        if (entry->texture == tr.texture[TEX_PLACEHOLDER] || R_IsRedirected(entry->name)) entry->texture->art = entry->texture;
+    for (rImageCacheEntry_t *entry = r_image_cache, *next; entry; entry = next) {
+        next = entry->next;
+        if (!entry->texture->art || !entry->name[0]) continue;
+        snprintf(name, sizeof(name), "%s", entry->name);
+        R_ForgetTexture(name);
+    }
+    for (rImageCacheEntry_t *entry = r_image_cache; entry; entry = entry->next) entry->texture->art = NULL;
 }
 
 /* Free streamable textures not referenced within the last keep_recent generations.

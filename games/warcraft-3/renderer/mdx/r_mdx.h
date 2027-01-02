@@ -723,7 +723,8 @@ typedef struct {
 } mdxGeometryPack_t;
 
 mdxModel_t *R_ParseModelMDLX_CPU(void *buffer, uint32_t size);
-mdxModel_t *R_LoadModelMDLX(void *buffer, uint32_t size);
+mdxModel_t *R_LoadModelMDLX(void *buffer, uint32_t size, cstring_t name);
+void R_NameModelTextures(mdxModel_t *model, cstring_t name);
 void MDLX_FreeParsedCPU(mdxModel_t *model);
 void MDLX_Release(mdxModel_t *model);
 void MDX_PackBuffersCPU(mdxModel_t *model, mdxGeometryPack_t *out);
