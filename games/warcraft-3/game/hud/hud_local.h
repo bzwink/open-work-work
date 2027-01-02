@@ -354,8 +354,8 @@ void UI_AlliesTrade(edict_t *ent, uint32_t target, bool is_lumber, bool large);
 void UI_AlliesAccept(edict_t *ent);
 void UI_AlliesCancel(edict_t *ent);
 void UI_ShowMainMenu(edict_t *ent);
-/* In-game Options: the list, its pages in the order of options_pages[] (common/options_pages.h), and the page the Video
- * page's Calibrate opens. hud_menu_options.h has the rest. */
+/* In-game Options: the list, its pages in the order of options_pages[] (common/options_pages.h), and the two
+ * that open from a page, Video's Calibrate and Image Quality's Choose. hud_menu_options.h has the rest. */
 typedef enum {
     MENU_OPTIONS_CATEGORIES,
     MENU_OPTIONS_GAMEPLAY,
@@ -365,6 +365,7 @@ typedef enum {
     MENU_OPTIONS_QUALITY,
     MENU_OPTIONS_SOUND,
     MENU_OPTIONS_HDR,
+    MENU_OPTIONS_REFORGED,
 } menuOptionsPanel_t;
 void UI_SetGameMenuOptionsPage(EscMenuOptionsPanel_t *options, menuOptionsPanel_t page);
 struct optionsControl_s; /* common/options_controls.h */

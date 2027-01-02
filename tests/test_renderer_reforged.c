@@ -177,3 +177,18 @@ TEST(reforged_groups, a_model_follows_its_own_setting) {
     R_FreeHeroNames();
     TRR_END();
 }
+
+/* A prefix says which of the two files is meant, whatever the settings are: the page of pairs shows both at once. */
+TEST(reforged_groups, a_prefix_outranks_the_settings) {
+    uint32_t const groups = test_reforged_groups;
+    PATHSTR name;
+    FOR_LOOP(on, 2) {
+        test_reforged_groups = on ? UINT32_MAX : 0;
+        T_ASSERT(R_ReforgedModelName(BZ_CLASSIC_PREFIX "Units\\Human\\Footman\\Footman.mdx", name, sizeof(name)));
+        T_STREQ(name, "Units\\Human\\Footman\\Footman.mdx");
+        T_ASSERT(!R_ReforgedModelName(BZ_REFORGED_PREFIX "Units\\Human\\Footman\\Footman.mdx", name, sizeof(name)));
+        T_ASSERT(R_GameAssetCandidate(BZ_CLASSIC_PREFIX "ReplaceableTextures\\CommandButtons\\BTNFootman.blp", name, sizeof(name)));
+        T_STREQ(name, "ReplaceableTextures\\CommandButtons\\BTNFootman.blp");
+    }
+    test_reforged_groups = groups;
+}

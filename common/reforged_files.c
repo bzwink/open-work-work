@@ -442,7 +442,7 @@ handle_t Reforged_OpenFile(cstring_t name) {
     PATHSTR cliff;
     static cstring_t const places[] = { REFORGED_ART "%.*s%s", REFORGED_BASE "%.*s%s", REFORGED_SPEECH "%.*s%s" };
     handle_t file = NULL;
-    if (!Reforged_HasPrefix(name) || !Reforged_Active()) return NULL;
+    if (!Reforged_HasPrefix(name) || !Reforged_Storage()) return NULL;
     name += sizeof(BZ_REFORGED_PREFIX) - 1;
     if (!strcasecmp(name + Reforged_Stem(name), ".mdx")) return Reforged_OpenModel(name);
     name = Reforged_CliffName(name, cliff, sizeof(cliff));

@@ -1544,6 +1544,7 @@ refExport_t R_GetAPI(refImport_t imp) {
         .GetFrameStats = R_GetFrameStats,
         .HDRPeak = R_HDRPeak,
         .CalibrateHDR = R_CalibrateHDR,
+        .DrawSample = R_DrawSample,
         .SetWindowSize = R_SetWindowSize,
         .SetWindowState = R_SetWindowState,
         .GetWindowState = R_GetWindowState,

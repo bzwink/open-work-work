@@ -207,6 +207,7 @@ model_t *R_RegisterLoadedModelEntry(cstring_t modelFilename, cstring_t resolvedP
 void R_RegisterMapAssets(cstring_t mapFileName) {
     R_CancelAsyncLoads();
     R_ClearEntityCameraParticleScenes();
+    R_ReleaseSamples();
     if (!mapFileName || !*mapFileName) R_SetMapAssetScope(NULL);
     mod_registration_sequence++;
     if (!mod_registration_sequence) mod_registration_sequence = 1;
@@ -218,5 +219,6 @@ void R_RegisterMapAssets(cstring_t mapFileName) {
 void R_ShutdownModels(void) {
     R_ShutdownAsync();
     R_SetMapAssetScope(NULL);
+    R_ReleaseSamples();
     R_FreeUnusedModels(true);
 }

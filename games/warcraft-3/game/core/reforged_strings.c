@@ -19,6 +19,8 @@ bool G_FindListedString(cstring_t list, cstring_t key, string_t out, uint32_t ou
 
 bool G_ReforgedString(cstring_t key, string_t out, uint32_t out_size) {
     static string_t list; /* kept: a leaderboard asks for its words again at every change */
+    /* The setting can change between two maps, and off reads no file of Reforged's. */
+    if (!atoi(gi.CvarString("r_reforged_groups", "0"))) return false;
     if (key[strspn(key, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] || !strchr(key, '_')) return false;
     if (!list) {
         uint32_t size = 0;

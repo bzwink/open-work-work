@@ -10,6 +10,10 @@
  * written for its tables and scripts, reads those (Reforged_SetMap). */
 #define BZ_REFORGED_PREFIX "_hd\\"
 
+/* A name that starts so asks for the classic file whatever the settings say, and one with Reforged's prefix for
+ * Reforged's, so that the two can be shown beside each other. For the renderer alone. */
+#define BZ_CLASSIC_PREFIX "_sd\\"
+
 #ifdef __APPLE__
 #define BZ_REFORGED_DIR "/Applications/Warcraft III"
 #elif defined(_WIN32)

@@ -2220,7 +2220,7 @@ model_t *R_LoadModel(cstring_t modelFilename) {
 
     if (fileSize < 0 || !buffer) return NULL;
     if (R_W3IsMdx(buffer, fileSize)) {
-        mdxModel_t *mdx = R_LoadModelMDLX(buffer, fileSize);
+        mdxModel_t *mdx = R_LoadModelMDLX(buffer, fileSize, modelFilename);
         if (mdx) {
             R_W3RetimeStandIn(modelFilename, mdx);
             model = ri.MemAlloc(sizeof(model_t));

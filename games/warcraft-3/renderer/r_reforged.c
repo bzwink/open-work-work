@@ -69,6 +69,9 @@ reforgedGroup_t R_ReforgedGroupOf(cstring_t name) {
 }
 
 bool R_ReforgedModelName(cstring_t name, string_t out, uint32_t out_size) {
+    if (!strncasecmp(name, BZ_REFORGED_PREFIX, sizeof(BZ_REFORGED_PREFIX) - 1)) return false;
+    if (!strncasecmp(name, BZ_CLASSIC_PREFIX, sizeof(BZ_CLASSIC_PREFIX) - 1))
+        return snprintf(out, out_size, "%s", name + sizeof(BZ_CLASSIC_PREFIX) - 1) < (int)out_size;
     if (!Reforged_HasStandIn(name) || !R_ReforgedGroup(R_ReforgedGroupOf(name))) return false;
     return snprintf(out, out_size, BZ_REFORGED_PREFIX "%s", name) < (int)out_size;
 }

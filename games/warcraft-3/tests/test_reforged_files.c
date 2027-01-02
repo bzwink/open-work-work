@@ -101,11 +101,16 @@ TEST(reforged_files, a_picture_is_clear_when_no_block_has_alpha) {
     T_ASSERT(!Reforged_IsClearPicture(dds, 100));
 }
 
-/* Nothing of Reforged is looked up while the setting is off. */
+/* Off names no Reforged file by itself. One asked for by its prefix has none to give without an install. */
 TEST(reforged_files, off_leaves_every_file_classic) {
+    PATHSTR dir;
+    snprintf(dir, sizeof(dir), "%s", Cvar_String("fs_reforged_dir", ""));
+    Cvar_Set("fs_reforged_dir", "build/tests/no-install");
     T_ASSERT(!Reforged_Active());
+    T_NULL(Reforged_OpenFile("Units\\Human\\Footman\\Footman.mdx"));
     T_NULL(Reforged_OpenFile("_hd\\Units\\Human\\Footman\\Footman.mdx"));
     T_NULL(Reforged_OpenFile("_hd\\Textures\\Footman.tif"));
+    Cvar_Set("fs_reforged_dir", dir);
 }
 
 cstring_t test_casc_install(void); /* test_casc.c */
@@ -133,6 +138,10 @@ TEST(reforged_files, the_settings_say_what_is_drawn) {
     Reforged_Apply("Campaign\\Reforged\\ROC\\Human02.w3x");
     T_EQ(Cvar_Integer("r_reforged_groups", 0), 127 & ~(1 << REFORGED_ICONS));
     T_STREQ(Cvar_String("cl_reforged_hud", ""), "0");
+    Reforged_Apply("Maps\\Campaign\\Human02.w3m");
+    handle_t file = Reforged_OpenFile("_hd\\Units\\Short.txt"); /* the options page shows Reforged's with the setting off */
+    T_ASSERT(!Reforged_Active() && file);
+    if (file) SFileCloseFile(file);
     Cvar_Set("r_reforged_icons", "1"), Cvar_Set("fs_reforged_dir", dir);
     Reforged_Apply("Maps\\Campaign\\Human02.w3m");
     T_ASSERT(!Reforged_Active());

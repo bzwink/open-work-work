@@ -10,7 +10,7 @@ written out, to temporary files that go when it ends, as a classic movie inside 
 
 ## The setting
 
-**Reforged Graphics (from the next map)** under Options, Image Quality sets `fs_reforged`. `Reforged_Apply` takes a
+**Reforged Graphics (next map)** under Options, Image Quality sets `fs_reforged`. `Reforged_Apply` takes a
 change over in the main menu, and before a map or a save loads. It leaves the setting alone between two missions of
 Reforged's, which only the install has. When the new session begins the renderer drops what it loaded under the other
 setting (`R_TakeArtSetting`). The pictures stay in memory until the game ends. `fs_reforged_dir` names the folder of the install, the one with
@@ -23,7 +23,8 @@ The art is made for `r_lighting 1`. Classic lighting draws it without its surfac
 ## One setting for each kind of art
 
 Six settings leave a part of it classic with `0`. All start at `1`, are kept over a restart and apply as `fs_reforged`
-does, except that they also apply between two missions of Reforged's. They have no line under Options yet.
+does, except that they also apply between two missions of Reforged's. **Choose** beside Reforged Graphics
+opens their page.
 
 | Setting | What it covers | Found by |
 |---|---|---|
@@ -42,6 +43,20 @@ Reforged model names come with it, whatever group they might belong to. Of the 3
 The client puts the answer in `r_reforged_groups`, one bit for each group and one more while the install is in use
 (`Reforged_Apply`), and the renderer asks `R_ReforgedGroup`. Reforged's missions, voices and movies follow `fs_reforged`
 alone. A model that the classic data lacks is Reforged's in those missions with any setting.
+
+## The page of pairs
+
+Beside each of the six settings stand two live pictures, without the tick and with it (`renderer/r_samples.c` of this
+game). The page is a line table as any other (`options_reforged`, [how the pages are built](../../options-pages.md)). A
+picture is an `FT_MODEL` frame whose text is `$local_sample <number>`, and both the menu and the client hand the number
+to `re.DrawSample`. So in a game the server names no file, and each viewer sees what their own install has.
+
+A name that starts with `_sd\` asks for the classic file whatever the settings are, and `_hd\` for Reforged's, also with
+`fs_reforged 0`. Only the samples use them so. The models load when the page is first shown, about 0.3 s, and are given
+back when the next map registers.
+
+Without an install the name of a Reforged file gives the classic one. `Sample_HasReforged` looks at the Footman's file
+version and leaves the right column empty then.
 
 ## Which files stand in
 
