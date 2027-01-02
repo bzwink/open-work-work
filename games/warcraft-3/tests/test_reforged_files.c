@@ -113,6 +113,7 @@ TEST(reforged_files, a_classic_map_reads_classic_tables) {
     Reforged_SetMap("Maps\\Campaign\\Human02.w3m");
     T_NULL(Reforged_OpenData("Units\\UnitBalance.slk"));
     T_NULL(Reforged_OpenMissing("Units\\Human\\New.mdx"));
+    T_NULL(Reforged_OpenMissing("war3mapImported/Camp.flac"));
     Reforged_SetMap("Campaign\\Reforged\\ROC\\Human02.w3x");
     T_NULL(Reforged_OpenData("Units\\UnitBalance.slk"));
     T_NULL(Reforged_OpenData("Campaign\\Reforged\\ROC\\Human02.w3x"));

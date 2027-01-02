@@ -206,12 +206,10 @@ void Reforged_SetMap(cstring_t name) {
 }
 
 /* A file inside the running map, copied out so that it outlives the map. */
-static handle_t Reforged_OpenMember(cstring_t name) {
-    size_t const len = strlen(reforged.map);
+static handle_t Reforged_OpenInner(cstring_t name) {
     handle_t inner = NULL, file = NULL;
     Sys_MutexLock(&reforged.lock);
-    if (reforged.archive && !strncasecmp(name, reforged.map, len) && (name[len] == '\\' || name[len] == '/') &&
-        SFileOpenFileEx(reforged.archive, name + len + 1, SFILE_OPEN_FROM_MPQ, &inner)) {
+    if (reforged.archive && SFileOpenFileEx(reforged.archive, name, SFILE_OPEN_FROM_MPQ, &inner)) {
         uint32_t const size = SFileGetFileSize(inner, NULL);
         uint32_t got = 0;
         void *bytes = malloc(size + 1);
@@ -224,6 +222,12 @@ static handle_t Reforged_OpenMember(cstring_t name) {
     }
     Sys_MutexUnlock(&reforged.lock);
     return file;
+}
+
+static handle_t Reforged_OpenMember(cstring_t name) {
+    size_t const len = strlen(reforged.map);
+    bool const inside = len && !strncasecmp(name, reforged.map, len) && (name[len] == '\\' || name[len] == '/');
+    return inside ? Reforged_OpenInner(name + len + 1) : NULL;
 }
 
 static handle_t Reforged_OpenAt(cstring_t place, cstring_t name, cstring_t ext) {
@@ -328,13 +332,19 @@ handle_t Reforged_OpenData(cstring_t name) {
     return file ? file : Reforged_OpenTable(REFORGED_BASE, name, ext);
 }
 
-/* A recording under whatever ending it has: the sound system goes by the content. */
+/* A recording under whatever ending it has: the sound system goes by the content. A mission's script says
+ * "war3mapImported/CS_BG_Camp.flac" for the "war3mapImported\CS_BG_Camp.ogg" inside its map. */
 static handle_t Reforged_OpenSound(cstring_t name, cstring_t ext) {
     static cstring_t const ends[] = { ".flac", ".ogg", ".wav", ".mp3" };
     bool sound = false;
+    PATHSTR inner;
     handle_t file;
     FOR_LOOP(i, sizeof(ends) / sizeof(*ends)) sound |= !strcasecmp(ext, ends[i]);
     if (sound) FOR_LOOP(i, sizeof(ends) / sizeof(*ends)) {
+        if (snprintf(inner, sizeof(inner), "%.*s%s", (int)Reforged_Stem(name), name, ends[i]) < (int)sizeof(inner)) {
+            for (string_t p = inner; (p = strchr(p, '/')); p++) *p = '\\';
+            if ((file = Reforged_OpenInner(inner))) return file;
+        }
         if ((file = Reforged_OpenAt(REFORGED_SPEECH, name, ends[i]))) return file;
         if ((file = Reforged_OpenAt(REFORGED_BASE, name, ends[i]))) return file;
     }

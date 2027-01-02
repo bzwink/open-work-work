@@ -110,6 +110,7 @@ While a map under `Campaign\` runs, and only then, the classic names of tables a
 (`Reforged_SetMap`, `Reforged_OpenData`), because these maps were written for them. A model or picture that the
 classic data lacks comes from Reforged too (`Reforged_OpenMissing`). On every other map the rules stay classic. The
 tables of sounds are Reforged's too, and so is a recording that the classic data lacks.
+Its ending may differ: the missions ask for `.flac` names of Ogg files inside their maps.
 
 Reforged took the looks out of its tables. `UnitUI.slk` has no model, scale or shadow; `UnitSkin.txt` has them, a
 section for each unit, with variants such as `modelScale:hd`. `common/reforged_tables.c` makes them columns again,
