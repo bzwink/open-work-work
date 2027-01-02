@@ -328,7 +328,7 @@ typedef struct modelState_s {
     vec4_t fogParams; /* start, end, density, fogEquation_t: R_SceneFogParams */
     int shadowMode; /* BZ_SHADOW_* (r_shader.h): this pass's role in the real-time shadow map */
     int orm, normals, emissiveMap, team; /* sampler units of a layer's maps (BZ_ORM_UNIT and on) */
-    bool materialMaps; /* this layer has them */
+    bool materialMaps; /* this layer has them, and is drawn by sd_model_maps (r_shader_maps.inc) */
     float occlusion; /* R_MapOcclusion of its ORM map */
     float emissive; /* strength of its emissive map */
     int instances; /* sampler unit of the instance texture (instanced variant) */

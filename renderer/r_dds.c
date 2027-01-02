@@ -4,6 +4,7 @@
 #define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
 #define GL_COMPRESSED_RGBA_S3TC_DXT3_EXT 0x83F2
 #define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT 0x83F3
+#define GL_COMPRESSED_RG_RGTC2 0x8DBD // not in the OpenGL ES headers
 #define DDS_FOURCC_ATI2 0x32495441u // 'ATI2': two channels, used for normal maps
 
 texture_t const *dds = NULL;
