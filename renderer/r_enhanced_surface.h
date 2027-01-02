@@ -62,10 +62,11 @@
     "  vec3 ambient = irradiance * (f0 * metal * sky + edge * 0.5 * sky);\n" \
     "  return enh_tone((base * irradiance * (1.0 - metal) + ambient + spec) * ENH_EXPOSURE);\n" \
     "}\n" \
-    "vec3 enh_mapped_color(vec3 albedo, vec3 n, vec3 worldPos, vec3 viewDir, vec2 uv, float shadow) {\n" \
+    "vec3 enh_mapped_color(vec3 albedo, vec3 n, vec3 worldPos, vec3 viewDir, vec2 uv, float shadow,\n" \
+    "                      out vec3 light) {\n" \
     "  vec2 rough = texture(u_orm, uv).gb, slope = texture(u_normals, uv).rg * 2.0 - 1.0;\n" \
     "  vec3 bump = enh_mapped_normal(n, worldPos, uv, vec2(slope.x, -slope.y));\n" \
-    "  vec3 light = enh_lighting(bump, worldPos, shadow);\n" \
+    "  light = enh_lighting(bump, worldPos, shadow);\n" \
     "  return enh_surface(albedo, bump, worldPos, viewDir, light, shadow, rough.x, rough.y);\n" \
     "}\n"
 

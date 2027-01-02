@@ -64,7 +64,8 @@ What the renderer plays by name, such as a portrait, is in the drawn file's own 
 
 ## Ground and water
 
-`R_BindSurface` binds a picture with its maps and tells the world shader how to shade it. `SURFACE_MAPPED` is ground or a
+`R_BindSurface` binds a picture with its maps and says how to shade it. Such a surface is drawn by a
+[program of its own](../../architecture/model-shader.md#layers-with-maps-of-their-own). `SURFACE_MAPPED` is ground or a
 cliff with a normal map and an ORM map, and needs `r_lighting 1`.
 
 Many of Reforged's water frames are one flat colour, 62/100/93 in the Barrens. What moves is the wave map beside them,

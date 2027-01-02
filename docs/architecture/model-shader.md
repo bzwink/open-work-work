@@ -154,6 +154,18 @@ Which units take this path:
 `make test-mdx-geoset` covers batching, records, alpha reuse and the fallbacks;
 `make test-renderer-model` covers the shader source, the load-time layout and the pose samples.
 
+## Layers with maps of their own
+
+A layer of a [Reforged model](../games/warcraft-3/reforged-models.md) has normal, ORM and emissive maps. It is drawn by
+`sd_model_maps`, which `r_shader_model.inc` builds from the same text as `sd_model`. `R_UploadShader` picks it by
+`modelState_t.materialMaps` and compiles it when such a layer is first drawn (`renderer/r_shader_maps.inc`). One program
+with a switch made every classic model 1 to 3 % slower to draw, for its seven more uniforms and its longer fragment
+shader. `sd_model` has none of it: `renderer_shader.only_layers_with_maps_draw_with_the_maps_program`.
+
+The ground is split the same way (`r_shader_ground.inc`): `sd_default_maps` draws ground, cliffs and water with maps of
+their own, and `sd_default` everything else. In one program they made the world 5 to 11 % slower to draw with
+`r_lighting 1`, also without any such map: `renderer_shader.only_ground_with_maps_draws_with_the_maps_program`.
+
 ## Per-instance model tint
 
 `renderEntity_t.tint` is optional RGBA modulation for an individual rendered model; alpha zero means the normal white/unmodified value.

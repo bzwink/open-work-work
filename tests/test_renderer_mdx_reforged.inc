@@ -122,3 +122,18 @@ TEST(renderer_model, mdx_reforged_skin_of_another_vertex_count_is_dropped) {
     T_NULL(geo->skin);
     MDLX_ReleaseModelGeoset(geo);
 }
+
+/* The file's field holds more than a path of ours: a long name got its end cut off, and Linux refused to compile it. */
+TEST(renderer_model, mdx_reforged_texture_name_takes_the_prefix_only_where_it_fits) {
+    enum { PREFIX = sizeof(BZ_REFORGED_PREFIX) - 1 };
+    mdxTexture_t texture = { .path = "Units\\Hero_Diffuse.tif" };
+    MDLX_NameReforgedTexture(&texture);
+    T_STREQ(texture.path, BZ_REFORGED_PREFIX "Units\\Hero_Diffuse.tif");
+    memset(texture.path, 'a', sizeof(texture.path));
+    MDLX_NameReforgedTexture(&texture);
+    FOR_LOOP(i, sizeof(texture.path)) T_EQ(texture.path[i], 'a');
+    texture.path[sizeof(texture.path) - 1 - PREFIX] = '\0';
+    MDLX_NameReforgedTexture(&texture);
+    T_EQ(strlen(texture.path), sizeof(texture.path) - 1);
+    T_EQ(memcmp(texture.path, BZ_REFORGED_PREFIX "aaa", PREFIX + 3), 0);
+}

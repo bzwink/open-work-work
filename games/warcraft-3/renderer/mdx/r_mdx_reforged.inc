@@ -149,9 +149,10 @@ static void ReadReforgedLight(sizeBuf_t *buffer, mdxLight_t *light) {
 
 /* Reforged's pictures are asked for by names of their own, so none of them lands on a classic model (reforged_files.h). */
 static void MDLX_NameReforgedTexture(mdxTexture_t *texture) {
-    PATHSTR name;
-    snprintf(name, sizeof(name), "%s%s", BZ_REFORGED_PREFIX, texture->path);
-    snprintf(texture->path, sizeof(texture->path), "%s", name);
+    size_t const prefix = sizeof(BZ_REFORGED_PREFIX) - 1, length = strnlen(texture->path, sizeof(texture->path));
+    if (length + prefix >= sizeof(texture->path)) return; /* longer than the name of any file */
+    memmove(texture->path + prefix, texture->path, length + 1);
+    memcpy(texture->path, BZ_REFORGED_PREFIX, prefix);
 }
 
 static void ReadReforgedMaterial(sizeBuf_t *buffer, mdxMaterial_t *material) {

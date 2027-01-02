@@ -52,8 +52,8 @@ texture_t *R_LoadArt(cstring_t name) {
 /* A picture Reforged keeps under the classic name, without maps: water, selection circles, the marks of spells. */
 texture_t *R_LoadPlainArt(cstring_t name) {
     PATHSTR path;
-    if (!R_ReforgedArt()) return R_LoadTexture(name);
-    snprintf(path, sizeof(path), BZ_REFORGED_PREFIX "%s", name);
+    if (!R_ReforgedArt() || snprintf(path, sizeof(path), BZ_REFORGED_PREFIX "%s", name) >= (int)sizeof(path))
+        return R_LoadTexture(name);
     return R_LoadTexture(path);
 }
 

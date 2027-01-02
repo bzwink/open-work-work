@@ -16,8 +16,7 @@
 /* lightingMode_t and surfaceKind_t in GLSL; C enums cannot be stringified, so the values are checked in r_shader.c. */
 #define BZ_LIGHTING_MODES_GLSL "const int LIGHTING_ENHANCED = 1;\n"
 #define BZ_SURFACES_GLSL "const int SURFACE_PLAIN = 0;\nconst int SURFACE_RELIEF = 1;\nconst int SURFACE_WATER = 2;\n" \
-    "const int SURFACE_ATLAS = 3;\nconst int SURFACE_MAPPED = 4;\nconst int SURFACE_WAVES = 5;\n" \
-    "const int WATER_ENHANCED = 1;\n"
+    "const int SURFACE_ATLAS = 3;\nconst int WATER_ENHANCED = 1;\n"
 
 #include "renderer/r_enhanced.h"
 #include "renderer/r_enhanced_surface.h"
@@ -107,7 +106,9 @@ extern const shader_desc_t sd_shadow_splat; /* black silhouette with texture alp
 extern const shader_desc_t sd_commandbutton;/* generic clockwise radial shade */
 extern const shader_desc_t sd_minimap_fog;  /* fog-of-war overlay with y-flip */
 extern const shader_desc_t sd_default;      /* ground/world per-vertex lighting */
+extern const shader_desc_t sd_default_maps; /* ground, cliffs and water with maps of their own (R_BindSurface) */
 extern const shader_desc_t sd_model;        /* shared skinned model (MDX/M2/M3) */
+extern const shader_desc_t sd_model_maps;   /* its layers with maps of their own (modelState_t.materialMaps) */
 cstring_t R_ShaderDefines(bool instancing);
 
 typedef struct { uint32_t requests, binds; } shaderBindStats_t;
