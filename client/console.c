@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "client.h"
+#include "menu_text_input.h"
 
 #include <SDL2/SDL.h>
 
@@ -127,16 +128,22 @@ static void CON_DrawFull(void) {
         y += line_height;
     }
 
-    snprintf(prompt, sizeof(prompt), "]%s", con_input);
+    char display[CON_INPUT_LEN + 140];
+    uint32_t draw_cursor = con_cursor;
+    cstring_t shown = M_TextInput_ComposeDisplay(con_input, con_cursor, CL_ImeComposition(),
+                                                 display, sizeof(display), &draw_cursor);
+    snprintf(prompt, sizeof(prompt), "]%s", shown);
     if ((cl.time / 350) & 1) {
         size_t len = strlen(prompt);
-        if (len + 1 < sizeof(prompt)) {
-            memmove(prompt + con_cursor + 2,
-                    prompt + con_cursor + 1,
-                    len - con_cursor);
-            prompt[con_cursor + 1] = '_';
+        if (len + 1 < sizeof(prompt) && draw_cursor + 1 <= len) {
+            memmove(prompt + draw_cursor + 2,
+                    prompt + draw_cursor + 1,
+                    len - draw_cursor);
+            prompt[draw_cursor + 1] = '_';
         }
     }
+    CL_SetTextInputRect(&MAKE(rect_t, margin + (float)(draw_cursor + 1) * CON_LINE_HEIGHT * scale,
+                              height - line_height - margin, MAX(16.0f, window.width - margin * 2.0f), line_height));
     CON_DrawString(margin, height - line_height - margin, prompt, scale);
 }
 
@@ -147,6 +154,7 @@ void CON_DrawConsole(void) {
 }
 
 void CON_ToggleConsole(void) {
+    CL_ImeClear();
     if (cls.key_dest == key_console) {
         cls.key_dest = con_prev_key_dest;
         if (cls.key_dest == key_game) {
@@ -198,10 +206,7 @@ void CON_TextInput(cstring_t text) {
     }
 
     input_len = strlen(con_input);
-    text_len = strlen(text);
-    if (input_len + text_len >= sizeof(con_input)) {
-        text_len = sizeof(con_input) - input_len - 1;
-    }
+    text_len = M_TextInput_Utf8Truncate(text, sizeof(con_input) - input_len - 1);
     if (!text_len) {
         return;
     }
@@ -425,29 +430,23 @@ void CON_KeyEvent(int key, bool down) {
         case SDLK_BACKSPACE:
             if (con_cursor > 0) {
                 size_t len = strlen(con_input);
-                memmove(con_input + con_cursor - 1,
-                        con_input + con_cursor,
-                        len - con_cursor + 1);
-                con_cursor--;
+                size_t prev = M_TextInput_Utf8Prev(con_input, con_cursor);
+                memmove(con_input + prev, con_input + con_cursor, len - con_cursor + 1);
+                con_cursor = (uint32_t)prev;
             }
             break;
         case SDLK_DELETE:
             if (con_input[con_cursor]) {
                 size_t len = strlen(con_input);
-                memmove(con_input + con_cursor,
-                        con_input + con_cursor + 1,
-                        len - con_cursor);
+                size_t next = M_TextInput_Utf8Next(con_input, len, con_cursor);
+                memmove(con_input + con_cursor, con_input + next, len - next + 1);
             }
             break;
         case SDLK_LEFT:
-            if (con_cursor > 0) {
-                con_cursor--;
-            }
+            con_cursor = (uint32_t)M_TextInput_Utf8Prev(con_input, con_cursor);
             break;
         case SDLK_RIGHT:
-            if (con_input[con_cursor]) {
-                con_cursor++;
-            }
+            con_cursor = (uint32_t)M_TextInput_Utf8Next(con_input, strlen(con_input), con_cursor);
             break;
         case SDLK_HOME:
             con_cursor = 0;

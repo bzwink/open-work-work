@@ -610,8 +610,11 @@ static void CL_WindowBlurEdit(void) {
 static void CL_WindowFocusEdit(clientWindow_t *window, uiFrame_t const *edit) {
     clientWindowEdit_t *value = CL_WindowEditValue(window, edit, true);
     if (!value) return;
+    if (cl_windows.edit_window != window || cl_windows.edit_frame != edit->number) CL_ImeClear();
     cl_windows.edit_window = window;
     cl_windows.edit_frame = edit->number;
+    rect_t const *rect = SCR_LayoutRect(edit);
+    if (rect && rect->w > 0.0f && rect->h > 0.0f) CL_SetTextInputSceneRect(rect, rect->x);
     CL_SetTransientTextInput(true);
 }
 

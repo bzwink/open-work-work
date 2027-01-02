@@ -694,6 +694,10 @@ int main(int argc, string_t argv[]) {
     SDL_setenv("SDL_VIDEO_X11_WMCLASS", flatpak_id && *flatpak_id ? flatpak_id : "open-work-work", 0);
 #endif
     SDL_SetHint("SDL_APP_NAME", "Open Work Work"); /* SDL_HINT_APP_NAME (2.0.18+); compiles on bullseye SDL 2.0.14 */
+    /* Show OS native IME candidate/composition UI (SDL_HINT_IME_SHOW_UI in 2.0.18+; literal compiles on bullseye 2.0.14).
+     * Set before the first SDL_InitSubSystem(SDL_INIT_VIDEO) (e.g. CL_QueryDisplayBounds): sdl2-compat translates it
+     * to SDL_IME_IMPLEMENTED_UI only once when video first initializes. */
+    SDL_SetHint("SDL_IME_SHOW_UI", "1");
     /* Windows: the process declares itself per-monitor DPI aware (v2) when SDL's video starts, so the game, the
      * launcher and the editor draw at the screen's real pixels instead of Windows stretching a smaller frame at
      * 125-200% display scaling. SDL then keeps window sizes and mouse positions in scaled points and hands a larger
