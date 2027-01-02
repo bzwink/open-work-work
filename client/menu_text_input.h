@@ -64,6 +64,45 @@ static inline bool M_TextInput_RemoveSelection(menuTextInput_t *ti) {
     return true;
 }
 
+static inline size_t M_TextInput_Utf8Prev(cstring_t text, size_t pos) {
+    if (!pos) return 0;
+    pos--;
+    while (pos && ((unsigned char)text[pos] & 0xC0) == 0x80) pos--;
+    return pos;
+}
+
+static inline size_t M_TextInput_Utf8Next(cstring_t text, size_t len, size_t pos) {
+    if (pos >= len) return len;
+    pos++;
+    while (pos < len && ((unsigned char)text[pos] & 0xC0) == 0x80) pos++;
+    return pos;
+}
+
+static inline size_t M_TextInput_Utf8Truncate(cstring_t text, size_t max_bytes) {
+    size_t len = text ? strlen(text) : 0;
+    if (len <= max_bytes) return len;
+    size_t n = max_bytes;
+    while (n && ((unsigned char)text[n] & 0xC0) == 0x80) n--;
+    return n;
+}
+
+/* Splice an active IME pre-edit string inline as "[comp]" at cursor without mutating text. */
+static inline cstring_t M_TextInput_ComposeDisplay(cstring_t text, uint32_t cursor, cstring_t comp,
+                                                   string_t out, size_t out_size, uint32_t *out_cursor) {
+    cstring_t src = text ? text : "";
+    size_t len = strlen(src), pos = MIN((size_t)cursor, len);
+    if (!comp || !*comp || !out || !out_size) {
+        if (out_cursor) *out_cursor = (uint32_t)pos;
+        return src;
+    }
+    int n = snprintf(out, out_size, "%.*s[%s]%s", (int)pos, src, comp, src + pos);
+    if (out_cursor) {
+        size_t after = pos + 1 + strlen(comp) + 1;
+        *out_cursor = (uint32_t)MIN(after, n > 0 ? MIN((size_t)n, out_size - 1) : out_size - 1);
+    }
+    return out;
+}
+
 /* Insert replaces the selection, even when the original buffer is full. */
 static inline bool M_TextInput_Insert(menuTextInput_t *ti, cstring_t text) {
     size_t len, add, cursor, max;
@@ -73,7 +112,7 @@ static inline bool M_TextInput_Insert(menuTextInput_t *ti, cstring_t text) {
     cursor = MIN(ti->cursor, len);
     max = ti->max_chars ? MIN(ti->max_chars, ti->size - 1) : ti->size - 1;
     if (len >= max) return false;
-    add = MIN(strlen(text), max - len);
+    add = M_TextInput_Utf8Truncate(text, max - len);
     if (!add) return false;
     memmove(ti->text + cursor + add, ti->text + cursor, len - cursor + 1);
     memcpy(ti->text + cursor, text, add);
@@ -82,25 +121,27 @@ static inline bool M_TextInput_Insert(menuTextInput_t *ti, cstring_t text) {
 }
 
 static inline bool M_TextInput_Backspace(menuTextInput_t *ti) {
-    size_t len, cursor;
+    size_t len, cursor, prev;
     if (!ti || !ti->text) return false;
     if (M_TextInput_RemoveSelection(ti)) return true;
     len = strlen(ti->text);
     cursor = MIN(ti->cursor, len);
     if (!cursor) return false;
-    memmove(ti->text + cursor - 1, ti->text + cursor, len - cursor + 1);
-    ti->cursor = ti->anchor = (uint32_t)(cursor - 1);
+    prev = M_TextInput_Utf8Prev(ti->text, cursor);
+    memmove(ti->text + prev, ti->text + cursor, len - cursor + 1);
+    ti->cursor = ti->anchor = (uint32_t)prev;
     return true;
 }
 
 static inline bool M_TextInput_Delete(menuTextInput_t *ti) {
-    size_t len, cursor;
+    size_t len, cursor, next;
     if (!ti || !ti->text) return false;
     if (M_TextInput_RemoveSelection(ti)) return true;
     len = strlen(ti->text);
     cursor = MIN(ti->cursor, len);
     if (cursor >= len) return false;
-    memmove(ti->text + cursor, ti->text + cursor + 1, len - cursor);
+    next = M_TextInput_Utf8Next(ti->text, len, cursor);
+    memmove(ti->text + cursor, ti->text + next, len - next + 1);
     return true;
 }
 
@@ -115,8 +156,8 @@ static inline void M_TextInput_MoveCursorSelected(menuTextInput_t *ti, int dir, 
         ti->cursor = dir < 0 ? MIN(ti->anchor, ti->cursor) : MAX(ti->anchor, ti->cursor);
     } else {
         switch (dir) {
-            case -1: if (ti->cursor) --ti->cursor; break;
-            case 1: if (ti->cursor < len) ++ti->cursor; break;
+            case -1: ti->cursor = (uint32_t)M_TextInput_Utf8Prev(ti->text, ti->cursor); break;
+            case 1: ti->cursor = (uint32_t)M_TextInput_Utf8Next(ti->text, len, ti->cursor); break;
             case 0: ti->cursor = 0; break;
             case 2: ti->cursor = (uint32_t)len; break;
         }
@@ -139,6 +180,11 @@ static inline uint32_t M_TextInput_Filter(cstring_t in, string_t out, uint32_t o
         unsigned char ch = (unsigned char)*in;
         if (ch >= 0x20)
             out[n++] = (char)ch;
+    }
+    /* Drop any incomplete trailing UTF-8 sequence when truncated at out_size. */
+    if (*in && ((unsigned char)*in & 0xC0) == 0x80) {
+        while (n && ((unsigned char)out[n - 1] & 0xC0) == 0x80) n--;
+        if (n) n--;
     }
     out[n] = '\0';
     return n;

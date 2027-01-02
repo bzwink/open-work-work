@@ -267,7 +267,11 @@ void SCR_DrawScreenField(uint32_t msec) {
             if (CL_ChatActive() && !cl.layout[LAYER_CLIENT_MESSAGE]) {
                 char line[256];
                 size2_t const size = re.GetWindowSize();
-                snprintf(line, sizeof(line), "> %s_", CL_ChatText());
+                cstring_t comp = CL_ImeComposition();
+                if (*comp) snprintf(line, sizeof(line), "> %s[%s]_", CL_ChatText(), comp);
+                else snprintf(line, sizeof(line), "> %s_", CL_ChatText());
+                CL_SetTextInputRect(&MAKE(rect_t, 10.0f, (float)size.height * 0.68f,
+                                          MAX(16.0f, (float)size.width - 20.0f), 24.0f));
                 re.DrawString(10, (int)(size.height * 0.68f), line);
             }
 #endif
@@ -1761,6 +1765,21 @@ void SCR_LayoutDrawString(uiFrame_t const *frame, rect_t const *screen) {
                  screen->y - label.offsety / UI_FRAMEPOINT_SCALE, screen->w, screen->h };
     SCR_LayoutApplyPushedTextOffset(frame, &scr);
     layout_text(frame, &scr, value);
+    if (frame->stat == UI_STAT_CLIENT_MESSAGE_TEXT && CL_ChatActive() && (uint32_t)frame->value == CL_ChatMode()) {
+        float caret_w = 0.0f;
+        if (re.GetTextSize && value) {
+            char before[1024];
+            size_t n = strlen(value);
+            if (n && value[n - 1] == '_') n--;
+            if (n >= sizeof(before)) n = sizeof(before) - 1;
+            memcpy(before, value, n);
+            before[n] = '\0';
+            drawText_t dt = SCR_GetDrawText(frame, scr.w, before, &label);
+            dt.rect = scr;
+            caret_w = re.GetTextSize(&dt).x;
+        }
+        CL_SetTextInputSceneRect(&scr, MIN(scr.x + scr.w, scr.x + caret_w));
+    }
     if (CL_WindowEditCursor(frame->number, &cursor) && re.GetTextSize) {
         drawText_t dt = SCR_GetDrawText(frame, scr.w, value, &label);
         dt.rect = scr;
@@ -1836,7 +1855,7 @@ static drawText_t SCR_EditText(uiFrame_t const *frame, uiFrame_t const *text_fra
     return dt;
 }
 
-/* The letter boundary nearest to the pointer, in the text as SCR_LayoutDrawEditBox draws it. */
+/* The UTF-8 character boundary nearest to the pointer, in the text as SCR_LayoutDrawEditBox draws it. */
 uint32_t SCR_LayoutEditCaretAt(uiFrame_t const *frame, cstring_t value, float x) {
     bool const edit = frame && frame->buffer.data && frame->buffer.size >= sizeof(uiEditBox_t);
     uiFrame_t const *text_frame = edit && value ? SCR_EditTextFrame(frame) : NULL;
@@ -1844,10 +1863,13 @@ uint32_t SCR_LayoutEditCaretAt(uiFrame_t const *frame, cstring_t value, float x)
     drawText_t const dt = SCR_EditText(frame, text_frame, SCR_LayoutRect(frame), value);
     uint32_t const len = (uint32_t)strlen(value);
     float previous = 0.0f;
-    for (uint32_t n = 1; n <= len; n++) {
-        float const width = M_TextInput_Width(&re, &dt, value, n);
-        if (x - dt.rect.x < (previous + width) * 0.5f) return n - 1;
+    uint32_t prev = 0;
+    while (prev < len) {
+        uint32_t const next = (uint32_t)M_TextInput_Utf8Next(value, len, prev);
+        float const width = M_TextInput_Width(&re, &dt, value, next);
+        if (x - dt.rect.x < (previous + width) * 0.5f) return prev;
         previous = width;
+        prev = next;
     }
     return len;
 }
@@ -1855,8 +1877,9 @@ uint32_t SCR_LayoutEditCaretAt(uiFrame_t const *frame, cstring_t value, float x)
 void SCR_LayoutDrawEditBox(uiFrame_t const *frame, rect_t const *screen) {
     uiEditBox_t const *edit = frame->buffer.data;
     uiFrame_t const *text_frame = NULL;
-    cstring_t value = NULL;
-    uint32_t cursor = 0, start, end;
+    char display_buf[1024];
+    cstring_t value = NULL, drawn = NULL;
+    uint32_t cursor = 0, draw_cursor = 0, start, end;
     drawText_t dt;
 
     if (!edit || frame->buffer.size < sizeof(*edit)) return;
@@ -1873,13 +1896,20 @@ void SCR_LayoutDrawEditBox(uiFrame_t const *frame, rect_t const *screen) {
     /* A box that gains or loses the caret shows its text from the start. Without the scroll a long name ran on out of
      * sight at the right, and the caret with it. */
     bool const focused = CL_WindowEditCursor(text_frame->number, &cursor);
+    drawn = focused ? M_TextInput_ComposeDisplay(value, cursor, CL_ImeComposition(),
+                                                 display_buf, sizeof(display_buf), &draw_cursor) : value;
     if (focused != (edit_scroll.text_frame == text_frame->number))
         edit_scroll.text_frame = focused ? text_frame->number : 0, edit_scroll.x = 0.0f;
-    dt = SCR_EditText(frame, text_frame, screen, value);
+    dt = SCR_EditText(frame, text_frame, screen, drawn);
     if (focused) {
-        edit_scroll.x = M_TextInput_Scroll(edit_scroll.x, M_TextInput_Width(&re, &dt, value, cursor),
+        edit_scroll.x = M_TextInput_Scroll(edit_scroll.x, M_TextInput_Width(&re, &dt, drawn, draw_cursor),
                                            dt.clip.w - M_TextInput_Width(&re, &dt, "|", 1));
-        dt = SCR_EditText(frame, text_frame, screen, value);
+        dt = SCR_EditText(frame, text_frame, screen, drawn);
+        if (re.GetTextSize) {
+            float const caret_x = MIN(dt.clip.x + dt.clip.w,
+                                      MAX(dt.clip.x, dt.rect.x + M_TextInput_Width(&re, &dt, drawn, draw_cursor)));
+            CL_SetTextInputSceneRect(&dt.clip, caret_x);
+        }
     }
 
     if (Cvar_Integer("ui_window_debug", 0) >= 2)
@@ -1904,7 +1934,7 @@ void SCR_LayoutDrawEditBox(uiFrame_t const *frame, rect_t const *screen) {
             .flags = DRAW_CLIP, .clip = dt.clip));
     }
     re.DrawText(&dt);
-    if (focused) M_DrawTextInputCursor(&re, &dt, value, cursor, COLOR32_WHITE);
+    if (focused) M_DrawTextInputCursor(&re, &dt, drawn, draw_cursor, COLOR32_WHITE);
 }
 
 /* The tooltip as the player shows it: without its detail (UI_TOOLTIP_DETAIL_BEGIN to _END) unless `details`, and
