@@ -1,6 +1,7 @@
 #include "r_local.h"
 #include "r_async.h"
 #include "r_blp.h"
+#include "r_game.h"
 #include "common/sys_lock.h"
 #include "stb/stb_image.h"
 #include "common/reforged_files.h"
