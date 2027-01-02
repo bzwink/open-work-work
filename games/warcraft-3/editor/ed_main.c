@@ -88,18 +88,78 @@ static bool Ed_FindKey(edKey_t const *table, size_t count, SDL_Keycode sym, enum
     return false;
 }
 
+static char ed_ime_comp[128]; /* active SDL_TEXTEDITING pre-edit UTF-8 string while a Nuklear field is focused */
+static SDL_Rect ed_ime_rect;
+static bool ed_ime_rect_valid;
+
+static bool Ed_ImeKey(SDL_Keycode sym) {
+    return sym == SDLK_RETURN || sym == SDLK_KP_ENTER || sym == SDLK_ESCAPE ||
+           sym == SDLK_BACKSPACE || sym == SDLK_DELETE || sym == SDLK_TAB ||
+           sym == SDLK_PAGEUP || sym == SDLK_PAGEDOWN ||
+           sym == SDLK_LEFT || sym == SDLK_RIGHT || sym == SDLK_UP || sym == SDLK_DOWN ||
+           sym == SDLK_HOME || sym == SDLK_END;
+}
+
+static void Ed_ImeFrame(void) {
+    struct nk_window *target = NULL;
+    for (struct nk_window *w = ed.nk->begin; w; w = w->next) {
+        if (!(w->flags & NK_WINDOW_HIDDEN) && w->edit.active) target = w;
+    }
+    if (!target) {
+        ed_ime_comp[0] = '\0';
+        return;
+    }
+    float const scale = ed.scale > 0.0f ? ed.scale : 1.0f;
+    SDL_Rect const r = {
+        (int)MAX(0.0f, target->bounds.x * scale), (int)MAX(0.0f, target->bounds.y * scale),
+        (int)MAX(16.0f, target->bounds.w * scale), (int)MAX(24.0f, MIN(target->bounds.h, 32.0f) * scale),
+    };
+    if (!ed_ime_rect_valid || ed_ime_rect.x != r.x || ed_ime_rect.y != r.y ||
+        ed_ime_rect.w != r.w || ed_ime_rect.h != r.h) {
+        ed_ime_rect = r;
+        ed_ime_rect_valid = true;
+        SDL_SetTextInputRect((SDL_Rect *)&r);
+    }
+    if (!ed_ime_comp[0] || !ed.nk->style.font) return;
+    char chip[136];
+    snprintf(chip, sizeof(chip), "[%s]", ed_ime_comp);
+    struct nk_user_font const *font = ed.nk->style.font;
+    int const len = (int)strlen(chip);
+    float const w = font->width(font->userdata, font->height, chip, len) + 12.0f;
+    float const h = font->height + 8.0f;
+    float const x = MIN(MAX(4.0f, target->bounds.x + 8.0f), MAX(4.0f, (float)ed.window.width - w - 4.0f));
+    float const y = MIN(MAX(4.0f, target->bounds.y + target->bounds.h - h - 4.0f), MAX(4.0f, (float)ed.window.height - h - 4.0f));
+    struct nk_rect const box = nk_rect(x, y, w, h);
+    if (nk_begin(ed.nk, "IMEComposition", box, NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_INPUT)) {
+        struct nk_command_buffer *cv = nk_window_get_canvas(ed.nk);
+        nk_window_set_bounds(ed.nk, "IMEComposition", box);
+        nk_fill_rect(cv, box, 3.0f, nk_rgba(24, 24, 30, 235));
+        nk_stroke_rect(cv, box, 3.0f, 1.0f, nk_rgba(210, 175, 95, 220));
+        nk_draw_text(cv, nk_rect(box.x + 6.0f, box.y + 4.0f, w - 12.0f, font->height),
+                     chip, len, font, nk_rgba(0, 0, 0, 0), nk_rgb(255, 255, 255));
+    }
+    nk_end(ed.nk);
+    /* Restore focus to the edited window: Nuklear focuses a newly begun window even with NK_WINDOW_NO_INPUT. */
+    nk_window_set_focus(ed.nk, target->name_string);
+}
+
 /* One SDL event as Nuklear input, as the backend's nk_sdl_handle_event does; the modifiers come with the event. */
 static void Ed_NuklearInput(SDL_Event const *e) {
     enum nk_keys key;
     switch (e->type) {
     case SDL_KEYDOWN:
     case SDL_KEYUP:
+        if (ed_ime_comp[0] && Ed_ImeKey(e->key.keysym.sym)) break;
         if (((e->key.keysym.mod & KMOD_CTRL) &&
              Ed_FindKey(ed_ctrl_keys, sizeof(ed_ctrl_keys) / sizeof(*ed_ctrl_keys), e->key.keysym.sym, &key)) ||
             Ed_FindKey(ed_keys, sizeof(ed_keys) / sizeof(*ed_keys), e->key.keysym.sym, &key))
             nk_input_key(ed.nk, key, e->type == SDL_KEYDOWN);
         break;
+    case SDL_TEXTEDITING:
+        strlcpy(ed_ime_comp, e->edit.text, sizeof(ed_ime_comp));
+        break;
     case SDL_TEXTINPUT: {
+        ed_ime_comp[0] = '\0';
         int const had = ed.nk->input.keyboard.text_len, n = (int)strlen(e->text.text);
         for (cstring_t p = e->text.text; *p;) {
             nk_rune rune;
@@ -154,10 +214,12 @@ static void Ed_Event(SDL_Event const *in) {
     if (!ed.input) nk_input_begin(ed.nk), Ed_ToastSettle(), ed.input = true;
     Ed_NuklearInput(e);
     Ed_KeyPanEvent(e);
+    if (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) ed_ime_comp[0] = '\0';
     if (e->type == SDL_QUIT) {
         Ed_Ask(AFTER_QUIT);
         return;
     }
+    if (ed_ime_comp[0] && (e->type == SDL_KEYDOWN || e->type == SDL_KEYUP) && Ed_ImeKey(e->key.keysym.sym)) return;
     if (Ed_DropEvent(e)) return; /* a dropped map opens, other files are imported (ed_dropfile.c) */
     if (Ed_WorkspaceEvent(e)) return;
     if (e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_ESCAPE && Ed_EscapeKey()) return;
@@ -184,6 +246,7 @@ static bool Ed_Frame(uint32_t msec) {
     Ed_ViewFrame(msec);
     Ed_PlayLogPump(); /* every frame, the Play tab shown or not: the test game's pipe must not fill */
     Ed_UIFrame();
+    Ed_ImeFrame();
     EdGL_Render();
     Ed_AgentFrame(false);
     return !ed.quit;
@@ -253,6 +316,8 @@ static void Ed_Shutdown(void) {
     Ed_FreePathing();
     free(ed.maps);
     EdGL_Shutdown();
+    ed_ime_comp[0] = '\0';
+    ed_ime_rect_valid = false;
     editorImport_t const ei = ed.ei;
     memset(&ed, 0, sizeof(ed));
     ed.ei = ei, ed.re = ei.re;
