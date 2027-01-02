@@ -305,8 +305,7 @@ static handle_t Reforged_OpenTable(cstring_t place, cstring_t name, cstring_t ex
 }
 
 /* A map of Reforged's, or a table or script while one runs. The menu's and the interface's files stay the classic ones,
- * which the interface is built on, and so do the tables of sounds: Reforged's name Ogg and FLAC files.
- * TODO: its own sounds, once those are read. */
+ * which the interface is built on, but not the tables of sounds. */
 handle_t Reforged_OpenData(cstring_t name) {
     static struct { cstring_t folder, place; } const sets[] = {
         { "Custom_V0\\", "war3.w3mod:_balance/custom_v0.w3mod:" },
@@ -314,12 +313,14 @@ handle_t Reforged_OpenData(cstring_t name) {
         { "Melee_V0\\", "war3.w3mod:_balance/melee_v0.w3mod:" },
     };
     static cstring_t const ends[] = { ".slk", ".txt", ".j", ".ai" };
+    static cstring_t const ui[] = { "SoundInfo", "WorldEdit" };
     cstring_t const ext = name + Reforged_Stem(name);
-    bool table = false;
+    bool table = false, shown = strncasecmp(name, "UI", 2) != 0;
     if (Reforged_IsMap(name)) return Reforged_Active() ? Reforged_OpenAt(REFORGED_BASE, name, ext) : NULL;
-    if (!reforged.data || (!strncasecmp(name, "UI", 2) && strncasecmp(name + 3, "WorldEdit", 9))) return NULL;
+    if (!reforged.data) return NULL;
     FOR_LOOP(i, sizeof(ends) / sizeof(*ends)) table |= !strcasecmp(ext, ends[i]);
-    if (!table) return NULL;
+    FOR_LOOP(i, sizeof(ui) / sizeof(*ui)) shown |= !shown && !strncasecmp(name + 3, ui[i], 9);
+    if (!table || !shown) return NULL;
     FOR_LOOP(i, sizeof(sets) / sizeof(*sets))
         if (!strncasecmp(name, sets[i].folder, strlen(sets[i].folder)))
             return Reforged_OpenTable(sets[i].place, name + strlen(sets[i].folder), ext);
@@ -327,14 +328,26 @@ handle_t Reforged_OpenData(cstring_t name) {
     return file ? file : Reforged_OpenTable(REFORGED_BASE, name, ext);
 }
 
-/* Sounds are left out: the sound system then looks for the classic recording of the name. */
+/* A recording under whatever ending it has: the sound system goes by the content. */
+static handle_t Reforged_OpenSound(cstring_t name, cstring_t ext) {
+    static cstring_t const ends[] = { ".flac", ".ogg", ".wav", ".mp3" };
+    bool sound = false;
+    handle_t file;
+    FOR_LOOP(i, sizeof(ends) / sizeof(*ends)) sound |= !strcasecmp(ext, ends[i]);
+    if (sound) FOR_LOOP(i, sizeof(ends) / sizeof(*ends)) {
+        if ((file = Reforged_OpenAt(REFORGED_SPEECH, name, ends[i]))) return file;
+        if ((file = Reforged_OpenAt(REFORGED_BASE, name, ends[i]))) return file;
+    }
+    return NULL;
+}
+
 handle_t Reforged_OpenMissing(cstring_t name) {
     cstring_t const ext = name + Reforged_Stem(name);
     handle_t file;
     if (!reforged.data || Reforged_HasPrefix(name)) return NULL;
     if ((file = Reforged_OpenMember(name))) return file;
     bool const model = !strcasecmp(ext, ".mdx");
-    if (!model && !Reforged_IsPicture(name)) return NULL;
+    if (!model && !Reforged_IsPicture(name)) return Reforged_OpenSound(name, ext);
     /* The game reads a model's times, so the one in the classic format first. */
     file = Reforged_OpenAt(model ? REFORGED_BASE : REFORGED_ART, name, model ? ext : ".dds");
     return file ? file : Reforged_OpenAt(model ? REFORGED_ART : REFORGED_BASE, name, model ? ext : ".dds");

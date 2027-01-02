@@ -109,8 +109,7 @@ is played and the log says so. The maps name their own successors.
 While a map under `Campaign\` runs, and only then, the classic names of tables and scripts give Reforged's files
 (`Reforged_SetMap`, `Reforged_OpenData`), because these maps were written for them. A model or picture that the
 classic data lacks comes from Reforged too (`Reforged_OpenMissing`). On every other map the rules stay classic. The
-tables of sounds stay classic here as well: Reforged's name Ogg Vorbis and FLAC files, which the game does not read
-yet.
+tables of sounds are Reforged's too, and so is a recording that the classic data lacks.
 
 Reforged took the looks out of its tables. `UnitUI.slk` has no model, scale or shadow; `UnitSkin.txt` has them, a
 section for each unit, with variants such as `modelScale:hd`. `common/reforged_tables.c` makes them columns again,
