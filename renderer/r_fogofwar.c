@@ -75,6 +75,8 @@ enum {
 };
 
 #define FOW_FADE_RATE_PER_SEC 768 // units/s; ~0.16s explored<->visible, ~0.33s unexplored->visible
+#define FOW_SOFT_FADE_MS 250 // ms; Reforged art: the time in which a cell covers 63% of the way to its new value
+#define FOW_SOFT_BLURS 3 // passes; Reforged art: spreads an edge over about four cells where one pass covers two
 #define FOW_FADE_MIN_INTERVAL_MS 16u // ms; cap CPU fade/blur/upload to ~60 Hz instead of 1000 Hz while fading
 
 static struct {
@@ -465,6 +467,21 @@ bool R_FogFadeStep(uint8_t *current, uint8_t const *target, size_t count, uint8_
     return changed;
 }
 
+/* Ease displayed fog values toward target: fast while far from it, slow at the end, so that a moving unit's sight glides
+ * from cell to cell. Returns true if any cell changed. */
+bool R_FogEaseStep(uint8_t *current, uint8_t const *target, size_t count, uint32_t dt_ms) {
+    int const part = (int)(256.0f * (1.0f - expf(-(float)dt_ms / FOW_SOFT_FADE_MS)));
+    bool changed = false;
+    if (!current || !target || !dt_ms) return false;
+    for (size_t i = 0; i < count; i++) {
+        int const diff = target[i] - current[i], step = diff * part / 256;
+        if (!diff) continue;
+        current[i] = (uint8_t)(current[i] + (step ? step : diff > 0 ? 1 : -1));
+        changed = true;
+    }
+    return changed;
+}
+
 /* Separable [1,2,1]/4 tent blur softens 64-unit grid corners while keeping uniform 0/128/255 exact. */
 void R_FogBlurTent(uint8_t const *src, uint8_t *tmp, uint8_t *dst, uint32_t width, uint32_t height) {
     if (!src || !tmp || !dst || !width || !height) return;
@@ -542,6 +559,7 @@ void R_UpdateFogOfWarData(void) {
     size_t const count = (size_t)width * height;
     bool allocate, gen_changed, snap;
     uint8_t const *upload = data;
+    bool const soft = R_ReforgedArt();
 
     if (!width || !height || !data) {
         R_ReleaseTexture(fow_resources.network);
@@ -564,10 +582,13 @@ void R_UpdateFogOfWarData(void) {
             memcpy(fow_resources.network_display, data, count);
             fow_resources.network_converged = true;
         } else {
-            uint8_t const step = R_FogFadeAmount(tr.viewDef.time - fow_resources.network_fade_time,
-                                                 fow_resources.network_converged);
+            uint32_t const elapsed_ms = tr.viewDef.time - fow_resources.network_fade_time;
+            uint8_t const step = R_FogFadeAmount(elapsed_ms, fow_resources.network_converged);
             if (!step) return;
-            bool const changed = R_FogFadeStep(fow_resources.network_display, data, count, step);
+            bool const changed = soft
+                ? R_FogEaseStep(fow_resources.network_display, data, count,
+                                fow_resources.network_converged ? FOW_FADE_MIN_INTERVAL_MS : MIN(elapsed_ms, 500u))
+                : R_FogFadeStep(fow_resources.network_display, data, count, step);
             fow_resources.network_converged = !changed || memcmp(fow_resources.network_display, data, count) == 0;
             if (!changed) {
                 fow_resources.network_data = data;
@@ -578,6 +599,8 @@ void R_UpdateFogOfWarData(void) {
         }
         R_FogBlurTent(fow_resources.network_display, fow_resources.network_tmp,
                       fow_resources.network_blur, width, height);
+        if (soft) FOR_LOOP(i, FOW_SOFT_BLURS - 1)
+            R_FogBlurTent(fow_resources.network_blur, fow_resources.network_tmp, fow_resources.network_blur, width, height);
         upload = fow_resources.network_blur;
     } else {
         fow_resources.network_converged = true;

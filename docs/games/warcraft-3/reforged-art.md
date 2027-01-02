@@ -79,6 +79,7 @@ whose box lies apart from the line is now passed over (`MDLX_TriangleApart`).
 - Water does not mirror the scene.
 - PopcornFX effects are the classic effects or missing.
 - Attack animations keep the classic pace.
+- The fog of war fades slowly and has a wide edge, as in Reforged, but by eye: neither was measured there.
 
 ## Checks
 

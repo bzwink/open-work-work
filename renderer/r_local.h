@@ -721,6 +721,7 @@ uint32_t R_SelectMinimapFogTexture(uint32_t rdflags, uint32_t active_tex, uint32
 bool R_PointSeen(float x, float y);
 uint8_t R_FogFadeAmount(uint32_t elapsed_ms, bool still);
 bool R_FogFadeStep(uint8_t *current, uint8_t const *target, size_t count, uint8_t max_step);
+bool R_FogEaseStep(uint8_t *current, uint8_t const *target, size_t count, uint32_t dt_ms);
 void R_FogBlurTent(uint8_t const *src, uint8_t *tmp, uint8_t *dst, uint32_t width, uint32_t height);
 
 // r_particles.c
