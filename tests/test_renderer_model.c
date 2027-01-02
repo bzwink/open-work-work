@@ -4029,6 +4029,42 @@ TEST(renderer_shader, only_layers_with_maps_draw_with_the_maps_program) {
     R_ShutdownModelShader();
 }
 
+/* The same for the ground: with them in one program the world was 5 to 11 % slower to draw without any such map. */
+TEST(renderer_shader, only_ground_with_maps_draws_with_the_maps_program) {
+    static cstring_t const maps[] = { "u_orm", "u_normals", "u_occlusion", "u_waveTime", "enh_surface", "enh_waves" };
+    FOR_LOOP(i, sizeof(maps) / sizeof(maps[0])) {
+        test_shader_source(1, &sd_default, false, NULL);
+        T_NULL(strstr(shader_src, maps[i]));
+        test_shader_source(1, &sd_default_maps, false, NULL);
+        T_NOT_NULL(strstr(shader_src, maps[i]));
+    }
+    static struct { surfaceKind_t surface; lightingMode_t mode; int lights, links; } const draws[] = {
+        { SURFACE_ATLAS, LIGHTING_ENHANCED, 1, 1 },
+        { SURFACE_MAPPED, LIGHTING_ENHANCED, 1, 2 },
+        { SURFACE_MAPPED, LIGHTING_ENHANCED, 1, 2 }, /* compiled once */
+        { SURFACE_WAVES, LIGHTING_ENHANCED, 1, 3 },
+        { SURFACE_WAVES, LIGHTING_CLASSIC, 1, 3 }, /* waves move in every lighting */
+        { SURFACE_WAVES, LIGHTING_ENHANCED, 0, 3 }, /* without a light nothing to shade by */
+        { SURFACE_RELIEF, LIGHTING_ENHANCED, 1, 3 },
+        { SURFACE_MAPPED, LIGHTING_CLASSIC, 1, 4 }, /* paint: the classic program */
+    };
+    reset_shader();
+    defaultProg_t const saved = tr.shader_default;
+    R_ShutdownBuiltinShaders();
+    memset(&tr.shader_default, 0, sizeof(tr.shader_default));
+    FOR_LOOP(i, sizeof(draws) / sizeof(draws[0])) {
+        tr.shader_default.state.surface = draws[i].surface;
+        tr.shader_default.state.scene.mode = draws[i].mode;
+        tr.shader_default.state.lightCount = draws[i].lights;
+        R_ApplyShader(&tr.shader_default);
+        T_EQ(shader_test.links, draws[i].links);
+    }
+    T_EQ(tr.shader_default.state.orm, BZ_ORM_UNIT);
+    T_EQ(tr.shader_default.state.normals, BZ_NORMAL_UNIT);
+    R_ShutdownBuiltinShaders();
+    tr.shader_default = saved;
+}
+
 /* A rejected stage must terminate before binding or caching an invalid/unskinned program. */
 TEST(renderer_shader, failed_compile_or_link_never_returns_a_model_fallback) {
     static const GLenum stages[] = { GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_LINK_STATUS };
@@ -7222,10 +7258,12 @@ TEST(renderer_shader, shadow_receiver_contract) {
     T_NOT_NULL(strstr(shader_src, "if (u_shadowMode == SHADOW_BAKED) col.rgb = mix(col.rgb, u_shadeColor.rgb * light, u_shadeColor.a * ground_shade());"));
     /* r_water switches the water response by itself, under either lighting mode. */
     T_NOT_NULL(strstr(shader_src, "bool water = u_surface == SURFACE_WATER && u_waterMode == WATER_ENHANCED;"));
-    T_NOT_NULL(strstr(shader_src, "if ((u_lightMode == LIGHTING_ENHANCED || water || waves) && u_lightCount > 0) {"));
+    T_NOT_NULL(strstr(shader_src, "if ((u_lightMode == LIGHTING_ENHANCED || water) && u_lightCount > 0) {"));
     /* Water with a wave map of its own, as Reforged's has, moves and shines by that map. */
-    T_NOT_NULL(strstr(shader_src, "u_surface == SURFACE_WAVES"));
-    T_NOT_NULL(strstr(shader_src, "enh_waves("));
+    test_shader_source(1, &sd_default_maps, false, NULL);
+    T_NOT_NULL(strstr(shader_src, "wave = enh_waves(v_worldPos.xy);"));
+    T_NOT_NULL(strstr(shader_src, "u_shadowMode == SHADOW_RECEIVE ? shadow_visibility(u_shadowmap, v_shadow) : 1.0"));
+    T_NOT_NULL(strstr(shader_src, "if (u_shadowMode == SHADOW_BAKED) col.rgb = mix(col.rgb, u_shadeColor.rgb * light, u_shadeColor.a * ground_shade());"));
 }
 
 /* -----------------------------------------------------------------------
