@@ -287,6 +287,7 @@ void Com_Error(errorCode_t code, cstring_t fmt, ...) {
     abort();
 }
 
+void Test_ResetClientImeStubs(void);
 void test_client_stubs_init(void) {
     SAFE_DELETE(cl.loading.data, MemFree);
     memset(&cl, 0, sizeof(cl));
@@ -298,6 +299,7 @@ void test_client_stubs_init(void) {
     test_cursor_draw_calls = 0;
     test_mouse_captured = test_mouse_over_ui = false;
     test_input_focused = true;
+    Test_ResetClientImeStubs();
     test_scene_entities = test_scene_decals = 0;
     CL_ClearPeers();
     CL_ClearGroundImages();
@@ -348,10 +350,46 @@ void FS_SavePath(cstring_t name, string_t out, uint32_t size) {
 }
 #endif
 
+static char test_ime_comp[128];
+static rect_t test_ime_rect;
+static bool test_ime_rect_valid;
+void Test_SetClientImeComposition(cstring_t text) {
+    strlcpy(test_ime_comp, text ? text : "", sizeof(test_ime_comp));
+}
+void Test_ResetClientImeStubs(void) {
+    test_ime_comp[0] = '\0';
+    test_ime_rect = (rect_t){ 0 };
+    test_ime_rect_valid = false;
+}
 bool CL_ChatActive(void) { return false; }
 cstring_t CL_ChatText(void) { return ""; }
-cstring_t CL_ImeComposition(void) { return ""; }
-bool CL_ImeComposing(void) { return false; }
+cstring_t CL_ImeComposition(void) { return test_ime_comp; }
+bool CL_ImeComposing(void) { return test_ime_comp[0] != '\0'; }
+void CL_ImeClear(void) { test_ime_comp[0] = '\0'; }
+void CL_SetTextInputRect(rect_t const *px) {
+    if (!px || px->w <= 0.0f || px->h <= 0.0f) return;
+    test_ime_rect = *px;
+    test_ime_rect_valid = true;
+}
+void CL_SetTextInputSceneRect(rect_t const *scene_rect, float caret_x) {
+    uiCanvas_t const *canvas = CL_Canvas();
+    if (!scene_rect || scene_rect->w <= 0.0f || scene_rect->h <= 0.0f) return;
+    if (!canvas || !canvas->window.width || !canvas->window.height ||
+        canvas->scene.w <= 0.0f || canvas->scene.h <= 0.0f) return;
+    float const sx = (float)canvas->window.width / canvas->scene.w;
+    float const sy = (float)canvas->window.height / canvas->scene.h;
+    rect_t const px = {
+        (caret_x - canvas->scene.x) * sx,
+        (scene_rect->y - canvas->scene.y) * sy,
+        MAX(16.0f, MAX(0.0f, scene_rect->x + scene_rect->w - caret_x) * sx),
+        MAX(1.0f, scene_rect->h * sy),
+    };
+    CL_SetTextInputRect(&px);
+}
+bool CL_GetTextInputRect(rect_t *out) {
+    if (out) *out = test_ime_rect;
+    return test_ime_rect_valid;
+}
 uint32_t CL_ChatMode(void) { return 0; } /* Enter's line editor: the prompt frame of value 0 draws */
 void CL_ChatReset(void) {}
 bool CL_MutedLobbyLine(cstring_t text) { (void)text; return false; } /* client/cl_mute.c, tested in the engine suite */

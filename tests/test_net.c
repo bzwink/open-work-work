@@ -2326,13 +2326,35 @@ TEST(net, text_input_backspace_repeats_and_delete_selection) {
     T_EQ(ti.anchor, 2);
 }
 
+void Test_SetClientImeComposition(cstring_t text);
+void Test_WindowChooser(uint32_t id, cstring_t rows, cstring_t fetch);
+cstring_t Test_WindowChooserClick(float y);
+static char net_ime_drawn[256];
+static vec2_t net_ime_text_size(drawText_t const *dt) {
+    return MAKE(vec2_t, dt && dt->text ? (float)strlen(dt->text) * 0.01f : 0.0f, 0.02f);
+}
+static void net_ime_draw_text(drawText_t const *dt) {
+    if (dt && dt->text && !strncmp(dt->text, "\xe9\xad\x94", 3))
+        strlcpy(net_ime_drawn, dt->text, sizeof(net_ime_drawn));
+}
+
 TEST(net, text_input_utf8_cjk_editing_and_truncation) {
-    char text[16] = "";
+    char text[16] = "", filtered[8] = "", composed[64] = "";
+    uint32_t out_cur = 0;
     menuTextInput_t ti = { .text = text, .size = sizeof(text), .max_chars = 10, .cursor = 0, .anchor = 0 };
     /* 4 CJK chars = 12 bytes; max_chars = 10 must truncate cleanly to 3 chars (9 bytes), never splitting a codepoint. */
     T_ASSERT(M_TextInput_Insert(&ti, "\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89\xe9\x9c\xb8"));
     T_STREQ(text, "\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89");
     T_EQ(ti.cursor, 9);
+    /* Filter truncating 3-byte CJK chars at 8 bytes keeps only 2 whole chars (6 bytes). */
+    T_EQ(M_TextInput_Filter("\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89", filtered, sizeof(filtered)), 6);
+    T_STREQ(filtered, "\xe9\xad\x94\xe5\x85\xbd");
+    /* ComposeDisplay splices [comp] cleanly at mid-string cursor without mutating text. */
+    T_STREQ(M_TextInput_ComposeDisplay(text, 3, "shou", composed, sizeof(composed), &out_cur),
+            "\xe9\xad\x94[shou]\xe5\x85\xbd\xe4\xba\x89");
+    T_EQ(out_cur, 9);
+    T_STREQ(M_TextInput_ComposeDisplay(text, 3, "", composed, sizeof(composed), &out_cur), text);
+    T_EQ(out_cur, 3);
     /* Arrow left steps one 3-byte codepoint, Delete erases the last char whole. */
     M_TextInput_MoveCursor(&ti, -1);
     T_EQ(ti.cursor, 6);
@@ -2346,6 +2368,41 @@ TEST(net, text_input_utf8_cjk_editing_and_truncation) {
     T_EQ(ti.cursor, 0);
     M_TextInput_MoveCursor(&ti, 1);
     T_EQ(ti.cursor, 3);
+}
+
+TEST(net, window_edit_ime_composition_caret_rect_and_utf8_click) {
+    test_client_stubs_init(); CL_WindowClear(); test_client_stubs_clear_cvars();
+    refExport_t const saved = re;
+    rect_t r1 = { 0 }, r2 = { 0 };
+    re.GetTextSize = net_ime_text_size;
+    re.DrawText = net_ime_draw_text;
+    cl.fonts[0] = (font_t *)(uintptr_t)1;
+    Test_WindowChooser(77, "alpha\nbeta", "");
+    Test_WindowChooserClick(0.17f);
+    T_ASSERT(CL_WindowTextInput("\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89"));
+    /* Clicking across 3-byte CJK chars must always land on 0, 3, 6, or 9, never a continuation byte. */
+    uiFrame_t const *edit = SCR_Frame(2);
+    if (edit && edit->flags.type == FT_EDITBOX) {
+        FOR_LOOP(step, 12) {
+            uint32_t const c = SCR_LayoutEditCaretAt(edit, "\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89",
+                                                     0.05f + (float)step * 0.01f);
+            T_ASSERT(c % 3 == 0 && c <= 9);
+        }
+    }
+    /* Inline composition renders in the transient window edit box and moves the IME anchor rect. */
+    net_ime_drawn[0] = '\0';
+    Test_SetClientImeComposition("");
+    CL_WindowDraw();
+    T_STREQ(net_ime_drawn, "\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89");
+    T_ASSERT(CL_GetTextInputRect(&r1));
+    Test_SetClientImeComposition("ba'ba");
+    CL_WindowDraw();
+    T_STREQ(net_ime_drawn, "\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89[ba'ba]");
+    T_ASSERT(CL_GetTextInputRect(&r2));
+    T_ASSERT(r2.x > r1.x);
+    Test_SetClientImeComposition("");
+    re = saved; cl.fonts[0] = NULL;
+    CL_WindowClear();
 }
 
 TEST(net, transient_save_edit_initial_selection_typing_and_repeat) {

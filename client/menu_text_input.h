@@ -78,19 +78,41 @@ static inline size_t M_TextInput_Utf8Next(cstring_t text, size_t len, size_t pos
     return pos;
 }
 
+static inline size_t M_TextInput_Utf8Truncate(cstring_t text, size_t max_bytes) {
+    size_t len = text ? strlen(text) : 0;
+    if (len <= max_bytes) return len;
+    size_t n = max_bytes;
+    while (n && ((unsigned char)text[n] & 0xC0) == 0x80) n--;
+    return n;
+}
+
+/* Splice an active IME pre-edit string inline as "[comp]" at cursor without mutating text. */
+static inline cstring_t M_TextInput_ComposeDisplay(cstring_t text, uint32_t cursor, cstring_t comp,
+                                                   string_t out, size_t out_size, uint32_t *out_cursor) {
+    cstring_t src = text ? text : "";
+    size_t len = strlen(src), pos = MIN((size_t)cursor, len);
+    if (!comp || !*comp || !out || !out_size) {
+        if (out_cursor) *out_cursor = (uint32_t)pos;
+        return src;
+    }
+    int n = snprintf(out, out_size, "%.*s[%s]%s", (int)pos, src, comp, src + pos);
+    if (out_cursor) {
+        size_t after = pos + 1 + strlen(comp) + 1;
+        *out_cursor = (uint32_t)MIN(after, n > 0 ? MIN((size_t)n, out_size - 1) : out_size - 1);
+    }
+    return out;
+}
+
 /* Insert replaces the selection, even when the original buffer is full. */
 static inline bool M_TextInput_Insert(menuTextInput_t *ti, cstring_t text) {
-    size_t len, text_len, add, cursor, max;
+    size_t len, add, cursor, max;
     if (!ti || !ti->text || !ti->size || !text || !*text) return false;
     M_TextInput_RemoveSelection(ti);
     len = strlen(ti->text);
     cursor = MIN(ti->cursor, len);
     max = ti->max_chars ? MIN(ti->max_chars, ti->size - 1) : ti->size - 1;
     if (len >= max) return false;
-    text_len = strlen(text);
-    add = MIN(text_len, max - len);
-    /* Never split a multi-byte UTF-8 sequence when truncating at buffer capacity. */
-    if (add < text_len) while (add && ((unsigned char)text[add] & 0xC0) == 0x80) add--;
+    add = M_TextInput_Utf8Truncate(text, max - len);
     if (!add) return false;
     memmove(ti->text + cursor + add, ti->text + cursor, len - cursor + 1);
     memcpy(ti->text + cursor, text, add);
@@ -158,6 +180,11 @@ static inline uint32_t M_TextInput_Filter(cstring_t in, string_t out, uint32_t o
         unsigned char ch = (unsigned char)*in;
         if (ch >= 0x20)
             out[n++] = (char)ch;
+    }
+    /* Drop any incomplete trailing UTF-8 sequence when truncated at out_size. */
+    if (*in && ((unsigned char)*in & 0xC0) == 0x80) {
+        while (n && ((unsigned char)out[n - 1] & 0xC0) == 0x80) n--;
+        if (n) n--;
     }
     out[n] = '\0';
     return n;
