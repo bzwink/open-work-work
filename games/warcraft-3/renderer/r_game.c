@@ -2206,13 +2206,14 @@ vec2_t R_WorldSize(void) {
 
 model_t *R_LoadModel(cstring_t modelFilename) {
     void *buffer = NULL;
-    int const fileSize = R_W3ReadModelFile(modelFilename, &buffer);
+    int const fileSize = R_W3ReadArtFile(modelFilename, &buffer);
     model_t *model = NULL;
 
     if (fileSize < 0 || !buffer) return NULL;
     if (R_W3IsMdx(buffer, fileSize)) {
         mdxModel_t *mdx = R_LoadModelMDLX(buffer, fileSize);
         if (mdx) {
+            R_W3RetimeStandIn(modelFilename, mdx);
             model = ri.MemAlloc(sizeof(model_t));
             model->mdx = mdx;
             model->modeltype = ID_MDLX;

@@ -669,7 +669,7 @@ static void CL_UpdateMovingEntity(viewMovingEntity_t const *m, float frac) {
     renderEntity_t *re = &view_state.entities[m->render_slot];
     /* R_AdvanceFrameClocks wrote last frame's drawn frame into both samples; without them again a clock doodad
      * stayed on the frame of the first render after each snapshot (#1317). */
-    re->frame = ent->current.frame, re->oldframe = ent->prev.frame;
+    re->frame = ent->current.frame, re->oldframe = ent->prev.frame, re->own_frames = false;
     V_PositionEntity(re, ent, frac);
     if (m->has_model2) {
         renderEntity_t *re2 = &view_state.entities[m->render_slot + 1];

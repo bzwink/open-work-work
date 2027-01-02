@@ -528,6 +528,15 @@ typedef struct mdxSprite_s {
     struct mdxSprite_s *next;
 } mdxSprite_t;
 
+/* Where an animation of the classic file is in the Reforged model that stands for it (r_reforged.c). */
+typedef struct mdxRetime_s {
+    uint32_t classic[2]; /* ms, the second exclusive: the times the game counts in */
+    uint32_t start, length; /* ms in this model */
+    uint32_t loops; /* how often this model's loop fits into one of the classic's */
+    uint32_t spans; /* how many of the classic's loops this model's takes; one of the two is 1 */
+    bool once; /* no loop: stretched, so a blow lands when the game says */
+} mdxRetime_t;
+
 typedef struct mdxModel_s {
     uint32_t buffers[BZ_MDX_BUFFER_COUNT];
     uint32_t version;
@@ -536,6 +545,7 @@ typedef struct mdxModel_s {
     mdxGeoset_t *geosets;
     mdxTexture_t *textures;
     mdxSequence_t *sequences;
+    mdxRetime_t *retimes; /* of a stand-in, by the classic sequences; else NULL */
     mdxEvent_t *events;
     mdxMaterial_t *materials;
     mdxTextureAnim_t *textureAnims;
@@ -562,6 +572,7 @@ typedef struct mdxModel_s {
     vec3_t *pivots;
     int num_textures;
     int num_sequences;
+    uint32_t num_retimes;
     int num_globalSequences;
     int num_pivots;
     uint32_t palette_size; /* bone matrices per instance: every geoset's palette, one entry minimum each */

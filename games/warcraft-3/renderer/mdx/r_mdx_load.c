@@ -1,6 +1,8 @@
 #include "r_mdx.h"
 #include "renderer/r_local.h"
 #include "games/warcraft-3/common/attach_words.h"
+#include "../r_reforged.h"
+#include "common/reforged_files.h"
 
 #define MDX_REFORGED_LIGHT_TAIL 24 // bytes after the ambient intensity: how a light fades into fog, not read
 
@@ -737,6 +739,7 @@ blockReadCode_t MDLX_ReadTEXS(sizeBuf_t *sb, mdxModel_t *model) {
             return BLOCKREAD_ERROR;
         }
         texture->path[MDX_TEXTURE_PATH_LENGTH - 1] = '\0';
+        if (MDLX_IsReforged(model) && texture->path[0] && R_ReforgedArt()) MDLX_NameReforgedTexture(texture);
         texture->texid = -1;
     }
     return BLOCKREAD_OK;
@@ -1201,6 +1204,7 @@ void MDLX_FreeParsedCPU(mdxModel_t *model) {
     SAFE_DELETE(model->events, MDLX_ReleaseModelEvent);
     SAFE_DELETE(model->textures, ri.MemFree);
     SAFE_DELETE(model->sequences, ri.MemFree);
+    SAFE_DELETE(model->retimes, ri.MemFree);
     SAFE_DELETE(model->globalSequences, ri.MemFree);
     SAFE_DELETE(model->pivots, ri.MemFree);
 }

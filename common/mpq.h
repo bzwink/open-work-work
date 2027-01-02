@@ -55,6 +55,8 @@ bool SFileAddFileFromBuffer(handle_t archive, cstring_t archivedName, void const
 
 bool SFileOpenFileEx(handle_t archive, cstring_t fileName, uint32_t searchScope, handle_t *file);
 bool SFileOpenFileFromArchiveMemory(uint8_t *data, uint32_t size, cstring_t fileName, uint32_t searchScope, handle_t *file);
+/* An open file over bytes from malloc, which SFileCloseFile frees. On false the bytes stay the caller's. */
+bool SFileOpenMemory(void *data, uint32_t size, handle_t *file);
 bool SFileCloseFile(handle_t file);
 
 bool SFileReadFile(handle_t file, void *buffer, uint32_t toRead, uint32_t *bytesRead, void *overlapped);

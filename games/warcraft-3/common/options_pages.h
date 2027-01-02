@@ -88,8 +88,9 @@ static optionsLine_t const quality_lines[] = {
     OPT_LINE(OPTC_RENDER_SCALE, 0),
     OPT_LINE(OPTC_UPSCALING, 0),
     OPT_LINE(OPTC_LIGHTING, 0),
-    OPT_LINE(OPTC_WATER, 0),
+    OPT_LINE(OPTC_WATER, OPTF_BESIDE),
     OPT_LINE(OPTC_ANTI_ALIASING, 0),
+    OPT_LINE(OPTC_REFORGED, 0),
 };
 static optionsLine_t const sound_lines[] = {
     OPT_LINE(OPTC_MASTER_VOLUME, 0),

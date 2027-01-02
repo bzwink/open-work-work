@@ -26,7 +26,7 @@ struct decodedModel_s {
 /* Reads one candidate path by the rule of R_LoadModel (r_model_file.h). */
 static void *W3_ReadModelCandidate(cstring_t candidate, uint32_t *out_size, bool *out_bad_format, char bad_tag[4]) {
     void *buffer = NULL;
-    int const fileSize = R_W3ReadModelFile(candidate, &buffer);
+    int const fileSize = R_W3ReadArtFile(candidate, &buffer);
 
     if (fileSize < 0 || !buffer) return NULL;
     if (R_W3IsMdx(buffer, fileSize)) {
@@ -68,6 +68,7 @@ decodedModel_t *R_DecodeModel(cstring_t modelFilename, assetScopeSnapshot_t cons
     mdxModel_t *mdx = R_ParseModelMDLX_CPU(buffer, fileSize);
     ri.FS_FreeFile(buffer);
     if (!mdx) return NULL;
+    R_W3RetimeStandIn(winner, mdx);
 
     decodedModel_t *dec = calloc(1, sizeof(*dec));
     if (!dec) {

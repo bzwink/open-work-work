@@ -6,6 +6,7 @@
 #define R_MODEL_FILE_H
 
 #include "renderer/r_local.h"
+#include "r_reforged.h"
 #include <ctype.h>
 #include <strings.h>
 
@@ -39,6 +40,21 @@ static inline int R_W3ReadModelFile(cstring_t name, void **out) {
     *out = NULL;
     size = dot && !strcasecmp(dot, ".mdx") ? -1 : R_W3ReadMdx(name, stem, out);
     return size < 0 && stem && isdigit((unsigned char)name[stem - 1]) ? R_W3ReadMdx(name, stem - 1, out) : size;
+}
+
+/* The same with Reforged's model in place of a classic one that has a stand-in (r_reforged.c). */
+static inline int R_W3ReadArtFile(cstring_t name, void **out) {
+    PATHSTR own;
+    return R_W3ReadModelFile(R_ReforgedModelName(name, own, sizeof(own)) ? own : name, out);
+}
+
+/* After the parse of what R_W3ReadArtFile gave for `name`. */
+static inline void R_W3RetimeStandIn(cstring_t name, mdxModel_t *model) {
+    void *classic = NULL;
+    if (model->version != MDX_VERSION_REFORGED || !R_ReforgedArt()) return;
+    int const size = R_W3ReadModelFile(name, &classic);
+    if (size >= 0 && R_W3IsMdx(classic, size)) R_RetimeModel(model, classic, (uint32_t)size);
+    if (classic) ri.FS_FreeFile(classic);
 }
 
 #endif
