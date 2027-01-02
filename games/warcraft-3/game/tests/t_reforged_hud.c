@@ -138,7 +138,7 @@ TEST(wc3_reforged_hud, the_inventory_cover_leaves_the_training_panel_free) {
 
 /* The host's setting laid out a guest's HUD while the game read its own. */
 TEST(wc3_reforged_hud, each_player_has_a_choice_of_their_own) {
-    cstring_t const on[] = { "userinfo", "cl_reforged_hud", "1" }, off[] = { "userinfo", "cl_reforged_hud", "0" };
+    cstring_t on[] = { "userinfo", "cl_reforged_hud", "1" }, off[] = { "userinfo", "cl_reforged_hud", "0" };
     edict_t *host = g_edicts, *guest = g_edicts + 1;
     gameClient_t *const kept[] = { host->client, guest->client };
 
