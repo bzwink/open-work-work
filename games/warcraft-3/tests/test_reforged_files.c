@@ -108,18 +108,35 @@ TEST(reforged_files, off_leaves_every_file_classic) {
     T_NULL(Reforged_OpenFile("_hd\\Textures\\Footman.tif"));
 }
 
-/* The game goes on with classic art, and the server lays out the classic HUD. */
-TEST(reforged_files, a_missing_install_stays_classic) {
+cstring_t test_casc_install(void); /* test_casc.c */
+
+/* Without an install the game goes on with classic art, and the server lays out the classic HUD. With one, each group
+ * follows a setting of its own, and a mission of Reforged's leads to the next even with the setting off. One test, for
+ * an install that opened stays open. */
+TEST(reforged_files, the_settings_say_what_is_drawn) {
     PATHSTR dir;
     snprintf(dir, sizeof(dir), "%s", Cvar_String("fs_reforged_dir", ""));
     Cvar_Set("fs_reforged_dir", "build/tests/no-install"), Cvar_Set("fs_reforged", "1");
-    Cvar_Set("cl_reforged_hud", "1");
+    Cvar_Set("cl_reforged_hud", "1"), Cvar_Set("r_reforged_groups", "127");
     Reforged_Apply("");
     T_ASSERT(!Reforged_Active());
     T_STREQ(Cvar_String("cl_reforged_hud", ""), "0");
-    Cvar_Set("fs_reforged", "0"), Cvar_Set("fs_reforged_dir", dir);
+    T_STREQ(Cvar_String("r_reforged_groups", ""), "0");
+    Cvar_Set("fs_reforged", "0");
+    Reforged_Apply("");
+    Cvar_Set("fs_reforged_dir", test_casc_install()), Cvar_Set("fs_reforged", "1");
+    Reforged_Apply("");
+    T_ASSERT(Reforged_Active());
+    T_EQ(Cvar_Integer("r_reforged_groups", 0), 127);
+    T_STREQ(Cvar_String("cl_reforged_hud", ""), "1");
+    Cvar_Set("r_reforged_icons", "0"), Cvar_Set("fs_reforged", "0");
+    Reforged_Apply("Campaign\\Reforged\\ROC\\Human02.w3x");
+    T_EQ(Cvar_Integer("r_reforged_groups", 0), 127 & ~(1 << REFORGED_ICONS));
+    T_STREQ(Cvar_String("cl_reforged_hud", ""), "0");
+    Cvar_Set("r_reforged_icons", "1"), Cvar_Set("fs_reforged_dir", dir);
     Reforged_Apply("Maps\\Campaign\\Human02.w3m");
     T_ASSERT(!Reforged_Active());
+    T_STREQ(Cvar_String("r_reforged_groups", ""), "0");
 }
 
 /* Only a map of Reforged's campaign may get its tables, and not while the setting is off. */

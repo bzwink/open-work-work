@@ -14,9 +14,10 @@
 /* Without fs_reforged a texture has no art of its own, and binding a surface binds its texture. */
 texture_t const *R_ArtOf(texture_t const *texture) { return texture; }
 texture_t *R_LoadArt(cstring_t name) { return R_LoadTexture(name); }
-texture_t *R_LoadPlainArt(cstring_t name) { return R_LoadTexture(name); }
-bool test_reforged_art; /* test_renderer_forget.c */
-bool R_ReforgedArt(void) { return test_reforged_art; }
+texture_t *R_LoadPlainArt(cstring_t name, reforgedGroup_t group) { (void)group; return R_LoadTexture(name); }
+uint32_t test_reforged_groups; /* test_renderer_forget.c, test_renderer_reforged_groups.c */
+bool R_ReforgedArt(void) { return test_reforged_groups != 0; }
+bool R_ReforgedGroup(reforgedGroup_t group) { return test_reforged_groups >> group & 1; }
 bool R_TakeArtSetting(void) { return false; }
 void R_LoadWaterArt(cstring_t stem, texture_t const **frames, uint32_t count) {
     PATHSTR name;

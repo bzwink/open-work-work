@@ -881,10 +881,10 @@ static void R_W3LoadArt(void) {
     FS_SLKFreeIndex(&g_cliff_idx);
     FS_SLKFreeRows(cliff_schema, g_cliff_rows, g_cliff_count, sizeof(w3CliffType_t));
     /* Reforged's rows are the classic ones, each naming pictures of its own. */
-    g_cliff_count = ri.LoadSlk(R_ReforgedArt() ? BZ_REFORGED_PREFIX "TerrainArt\\CliffTypes.slk" : "TerrainArt\\CliffTypes.slk", cliff_schema, (void **)&g_cliff_rows, sizeof(w3CliffType_t));
+    g_cliff_count = ri.LoadSlk(R_ReforgedGroup(REFORGED_ENVIRONMENT) ? BZ_REFORGED_PREFIX "TerrainArt\\CliffTypes.slk" : "TerrainArt\\CliffTypes.slk", cliff_schema, (void **)&g_cliff_rows, sizeof(w3CliffType_t));
     if (!g_cliff_count) fprintf(stderr, "Renderer: failed to load TerrainArt\\CliffTypes.slk\n");
     FS_SLKBuildIndex(&g_cliff_idx, g_cliff_rows, g_cliff_count, sizeof(w3CliffType_t));
-    FOR_LOOP(i, NUM_SELECTION_CIRCLES) tr.texture[TEX_SELECTION_CIRCLE+i] = R_LoadPlainArt(selCirclesNames[i]);
+    FOR_LOOP(i, NUM_SELECTION_CIRCLES) tr.texture[TEX_SELECTION_CIRCLE+i] = R_LoadPlainArt(selCirclesNames[i], REFORGED_ICONS);
 }
 
 void R_ReloadGameArt(void) {
@@ -896,6 +896,7 @@ void R_ReloadGameArt(void) {
 }
 
 void R_LoadAssets(void) {
+    R_LoadHeroNames();
     FOR_LOOP(i, MODEL_COUNT) {
         tr.model[i] = R_LoadModel(modelNames[i]);
     }
@@ -944,6 +945,7 @@ void R_Init(void) {
 }
 
 void R_Shutdown(void) {
+    R_FreeHeroNames();
     _W3M_ClearMap();
     if (preview.mmp) ri.FS_FreeFile(preview.mmp);
     memset(&preview, 0, sizeof(preview));

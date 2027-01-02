@@ -610,7 +610,7 @@ bool R_GameAssetCandidate(cstring_t asset, string_t candidate, uint32_t candidat
                            asset + sizeof(BZ_REFORGED_PREFIX) - 1);
         return written > 0 && (uint32_t)written < candidate_size;
     }
-    if (asset && R_W3IsInterfaceArt(asset) && R_ReforgedArt()) {
+    if (asset && R_W3IsInterfaceArt(asset) && R_ReforgedGroup(REFORGED_ICONS)) {
         written = snprintf(candidate, candidate_size, BZ_REFORGED_PREFIX "%s", asset);
         return written > 0 && (uint32_t)written < candidate_size;
     }

@@ -20,6 +20,29 @@ classic.
 
 The art is made for `r_lighting 1`. Classic lighting draws it without its surface maps.
 
+## One setting for each kind of art
+
+Six settings leave a part of it classic with `0`. All start at `1`, are kept over a restart and apply as `fs_reforged`
+does, except that they also apply between two missions of Reforged's. They have no line under Options yet.
+
+| Setting | What it covers | Found by |
+|---|---|---|
+| `r_reforged_environment` | ground, cliffs, water, blight, ground under buildings, trees, doodads and every model not named below | |
+| `r_reforged_units` | units that are no heroes | `Units\` |
+| `r_reforged_heroes` | heroes and their portraits | the unit's row in `UnitUI.slk`, whose id starts with a capital letter |
+| `r_reforged_buildings` | buildings | `Buildings\` |
+| `r_reforged_icons` | icons, the HUD, the cursor, selection rings | `R_W3IsInterfaceArt` |
+| `r_reforged_effects` | spells, missiles, items | `Abilities\`, `Objects\` |
+
+A folder does not say who is a hero: 33 of the 61 hero models, Thrall's and Jaina's among them, have no "hero" in their
+path. `R_LoadHeroNames` reads the classic table once, and `R_ReforgedGroupOf` gives the group of a model. The pictures a
+Reforged model names come with it, whatever group they might belong to. Of the 399 models under `Abilities\` in Reforged
+3.0.1, 340 have a PopcornFX effect and stay classic either way.
+
+The client puts the answer in `r_reforged_groups`, one bit for each group and one more while the install is in use
+(`Reforged_Apply`), and the renderer asks `R_ReforgedGroup`. Reforged's missions, voices and movies follow `fs_reforged`
+alone. A model that the classic data lacks is Reforged's in those missions with any setting.
+
 ## Which files stand in
 
 | Asked for | With `fs_reforged 1` |
@@ -100,9 +123,9 @@ button also shows its key in a box at the top-left corner (`UI_WriteHotkeyBox`),
 - The inventory's cover is black left of its post, where 1.29.2's is clear, and would hide the end of the training
   panel. It is drawn from a quarter of its width on (`WriteInventoryCover`).
 
-The game writes the HUD for every player, so it has to know who draws which art. At its start a client whose
-`fs_reforged` is on and whose install opens sets `cl_reforged_hud`, a `CVAR_USERINFO` preference that no one types, and
-the game keeps it by machine (`UI_ClientReforgedHud`). A classic guest of a Reforged host sees the classic HUD. So does a
+The game writes the HUD for every player, so it has to know who draws which art. A client whose `fs_reforged`
+and `r_reforged_icons` are on and whose install opens sets `cl_reforged_hud`, a `CVAR_USERINFO` preference that no one
+types, and the game keeps it by machine (`UI_ClientReforgedHud`). A classic guest of a Reforged host sees the classic HUD. So does a
 player whose install is missing.
 
 1.29.2 cuts a leaderboard below a timer dialog to the dialog's width. Reforged's missions count what is left in its

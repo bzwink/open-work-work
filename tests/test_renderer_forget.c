@@ -45,7 +45,7 @@ TEST(renderer_forget, a_forgotten_texture_name_finds_nothing) {
     R_ShutdownTextureCache(); /* frees both: the unnamed owner too */
 }
 
-extern bool test_reforged_art;
+extern uint32_t test_reforged_groups;
 
 /* A switch between classic and Reforged art (fs_reforged): an interface picture leaves the cache under all its names,
  * whichever of the two it is, and a picture with a name of its own stays. */
@@ -61,9 +61,9 @@ TEST(renderer_forget, a_switch_of_art_drops_only_the_interface) {
     R_CacheLoadedTexture(own, tex[1]), R_CacheLoadedTexture(scoped_own, tex[1]);
     R_CacheLoadedTexture(ground, tex[2]), R_CacheLoadedTexture(unit, tex[3]);
     tex[2]->art = tex[3], tex[3]->art = tex[3];
-    test_reforged_art = true;
+    test_reforged_groups = UINT32_MAX;
     R_ForgetArt();
-    test_reforged_art = false;
+    test_reforged_groups = 0;
     T_NULL(R_FindLoadedTexture(classic)); T_NULL(R_FindLoadedTexture(scoped));
     T_NULL(R_FindLoadedTexture(own)); T_NULL(R_FindLoadedTexture(scoped_own));
     T_ASSERT(R_FindLoadedTexture(ground) == tex[2] && R_FindLoadedTexture(unit) == tex[3]);

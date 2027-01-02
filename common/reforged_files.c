@@ -62,19 +62,39 @@ static bool Reforged_IsMap(cstring_t name) {
         ext && !strncasecmp(ext, ".w3", 3) : false;
 }
 
+/* The groups to draw, a bit each, with REFORGED_ANY. */
+static uint32_t Reforged_Groups(void) {
+    static cstring_t const names[REFORGED_GROUPS] = {
+        [REFORGED_ENVIRONMENT] = "r_reforged_environment", [REFORGED_UNITS] = "r_reforged_units",
+        [REFORGED_HEROES] = "r_reforged_heroes", [REFORGED_BUILDINGS] = "r_reforged_buildings",
+        [REFORGED_ICONS] = "r_reforged_icons", [REFORGED_EFFECTS] = "r_reforged_effects",
+    };
+    uint32_t groups = REFORGED_ANY;
+    if (!Reforged_Active()) return 0;
+    FOR_LOOP(i, REFORGED_GROUPS) if (Cvar_Integer(names[i], 1)) groups |= 1u << i;
+    return groups;
+}
+
+static void Reforged_Tell(cstring_t cvar, uint32_t value) {
+    char text[16];
+    snprintf(text, sizeof(text), "%u", (unsigned)value);
+    if (strcmp(Cvar_String(cvar, "0"), text)) Cvar_Set(cvar, text);
+}
+
 /* An install that did not open is asked for again once the setting is switched on anew: its folder may be another. */
 void Reforged_Apply(cstring_t map) {
-    bool const on = Cvar_Integer("fs_reforged", 0) != 0;
-    if (Reforged_IsMap(map) && reforged.on) return; /* a mission leads to the next one, which only the install has */
-    if (reforged.data) Reforged_SetMap(""); /* the mission that ends must not lend its tables to what loads next */
+    bool const next = Reforged_IsMap(map) && reforged.on; /* a mission leads to one that only the install has */
+    bool const on = next || Cvar_Integer("fs_reforged", 0);
+    if (reforged.data && !next) Reforged_SetMap(""); /* the mission that ends must not lend its tables to what loads next */
     if (on != reforged.on) {
         Sys_MutexLock(&reforged.lock);
         if (!reforged.casc) reforged.tried = false;
         reforged.on = on;
         Sys_MutexUnlock(&reforged.lock);
     }
-    cstring_t const drawn = Reforged_Active() ? "1" : "0";
-    if (strcmp(Cvar_String("cl_reforged_hud", "0"), drawn)) Cvar_Set("cl_reforged_hud", drawn);
+    uint32_t const groups = Reforged_Groups();
+    Reforged_Tell("r_reforged_groups", groups);
+    Reforged_Tell("cl_reforged_hud", groups >> REFORGED_ICONS & 1);
 }
 
 static bool Reforged_HasPrefix(cstring_t name) {

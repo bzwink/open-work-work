@@ -2,6 +2,7 @@
 #define r_local_h
 
 #include <SDL2/SDL.h>
+#include "common/reforged_files.h"
 #include "../common/mpq.h"
 
 // TODO: M1 doesn't link without these includes
@@ -459,12 +460,13 @@ void R_DrawDecals(void);
 void R_DrawAlphaSurfaces(void);
 void R_RenderFrame(viewDef_t const *viewDef);
 /* r_art.c: the art of a Reforged install for a classic picture's name (fs_reforged), with its maps. */
-bool R_ReforgedArt(void); /* the setting as the session took it over */
+bool R_ReforgedArt(void); /* the setting as the session took it over: any of it */
+bool R_ReforgedGroup(reforgedGroup_t group);
 bool R_TakeArtSetting(void); /* when a session or a map begins; true when it changed */
 void R_ForgetArt(void); /* r_texture.c, r_model.c: what was loaded under names that the setting redirects */
 void R_ForgetModels(void);
 texture_t *R_LoadArt(cstring_t name); /* the classic picture where there is none */
-texture_t *R_LoadPlainArt(cstring_t name); /* one that Reforged keeps under the same name, without maps */
+texture_t *R_LoadPlainArt(cstring_t name, reforgedGroup_t group); /* one that Reforged keeps under the same name, without maps */
 void R_LoadWaterArt(cstring_t stem, texture_t const **frames, uint32_t count); /* stem00.blp and on, and their waves */
 texture_t const *R_ArtOf(texture_t const *texture); /* the same for a loaded picture */
 #define BZ_MAP_OCCLUSION 0.75f // share of the light that a fully occluded texel of an ORM map loses
