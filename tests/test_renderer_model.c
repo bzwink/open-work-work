@@ -15,7 +15,9 @@
 texture_t const *R_ArtOf(texture_t const *texture) { return texture; }
 texture_t *R_LoadArt(cstring_t name) { return R_LoadTexture(name); }
 texture_t *R_LoadPlainArt(cstring_t name) { return R_LoadTexture(name); }
-bool R_ReforgedArt(void) { return false; }
+bool test_reforged_art; /* test_renderer_forget.c */
+bool R_ReforgedArt(void) { return test_reforged_art; }
+bool R_TakeArtSetting(void) { return false; }
 void R_LoadWaterArt(cstring_t stem, texture_t const **frames, uint32_t count) {
     PATHSTR name;
     FOR_LOOP(i, count) snprintf(name, sizeof(name), "%s%02u.blp", stem, (unsigned)i), frames[i] = R_LoadTexture(name);

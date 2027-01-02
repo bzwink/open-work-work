@@ -11,10 +11,19 @@
 
 cstring_t R_TextureName(texture_t const *texture);
 
-bool R_ReforgedArt(void) {
-    static int on = -1;
-    if (on < 0) on = ri.CvarString && atoi(ri.CvarString("fs_reforged", "0")) != 0;
-    return on;
+static bool r_reforged_art;
+
+bool R_ReforgedArt(void) { return r_reforged_art; }
+
+/* cl_reforged_hud says whether the install is to be drawn and opens (Reforged_Apply). Names that stand for other files
+ * with the setting changed are forgotten on the side that redirects them, so a load finds the right one. */
+bool R_TakeArtSetting(void) {
+    bool const on = ri.CvarString && atoi(ri.CvarString("cl_reforged_hud", "0")) != 0;
+    if (on == r_reforged_art) return false;
+    r_reforged_art = true;
+    R_ForgetArt(), R_ForgetModels();
+    r_reforged_art = on;
+    return true;
 }
 
 /* Quiet when there is no such file: most names have no emissive map. */

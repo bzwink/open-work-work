@@ -30,7 +30,7 @@
 static struct {
     sysMutex_t lock;
     casc_t *casc;
-    bool tried;
+    bool on, tried;
     uint64_t bare[REFORGED_BARE_MAX]; /* models known to stay classic */
     uint32_t num_bare;
     bool data; /* a map of Reforged's runs and reads its tables */
@@ -54,11 +54,27 @@ static casc_t *Reforged_Storage(void) {
     return casc;
 }
 
-/* Loaded art stays loaded, so a change of the setting waits for the next start of the game. */
-bool Reforged_Active(void) {
-    static int asked = -1;
-    if (asked < 0) asked = Cvar_Integer("fs_reforged", 0) != 0;
-    return asked && Reforged_Storage();
+bool Reforged_Active(void) { return reforged.on && Reforged_Storage(); }
+
+static bool Reforged_IsMap(cstring_t name) {
+    cstring_t const ext = strrchr(name, '.');
+    return !strncasecmp(name, REFORGED_MAPS, 8) || !strncasecmp(name, "Campaign/", 9) ?
+        ext && !strncasecmp(ext, ".w3", 3) : false;
+}
+
+/* An install that did not open is asked for again once the setting is switched on anew: its folder may be another. */
+void Reforged_Apply(cstring_t map) {
+    bool const on = Cvar_Integer("fs_reforged", 0) != 0;
+    if (Reforged_IsMap(map) && reforged.on) return; /* a mission leads to the next one, which only the install has */
+    if (reforged.data) Reforged_SetMap(""); /* the mission that ends must not lend its tables to what loads next */
+    if (on != reforged.on) {
+        Sys_MutexLock(&reforged.lock);
+        if (!reforged.casc) reforged.tried = false;
+        reforged.on = on;
+        Sys_MutexUnlock(&reforged.lock);
+    }
+    cstring_t const drawn = Reforged_Active() ? "1" : "0";
+    if (strcmp(Cvar_String("cl_reforged_hud", "0"), drawn)) Cvar_Set("cl_reforged_hud", drawn);
 }
 
 static bool Reforged_HasPrefix(cstring_t name) {
@@ -183,12 +199,6 @@ static handle_t Reforged_OpenModel(cstring_t name) {
     free(data);
     Reforged_AddBare(hash);
     return NULL;
-}
-
-static bool Reforged_IsMap(cstring_t name) {
-    cstring_t const ext = strrchr(name, '.');
-    return !strncasecmp(name, REFORGED_MAPS, 8) || !strncasecmp(name, "Campaign/", 9) ?
-        ext && !strncasecmp(ext, ".w3", 3) : false;
 }
 
 void Reforged_SetMap(cstring_t name) {
@@ -320,7 +330,10 @@ handle_t Reforged_OpenData(cstring_t name) {
     static cstring_t const ui[] = { "SoundInfo", "WorldEdit" };
     cstring_t const ext = name + Reforged_Stem(name);
     bool table = false, shown = strncasecmp(name, "UI", 2) != 0;
-    if (Reforged_IsMap(name)) return Reforged_Active() ? Reforged_OpenAt(REFORGED_BASE, name, ext) : NULL;
+    if (Reforged_IsMap(name)) { /* it is looked for before Reforged_Apply takes a new setting over */
+        bool const on = reforged.on || Cvar_Integer("fs_reforged", 0);
+        return on && Reforged_Storage() ? Reforged_OpenAt(REFORGED_BASE, name, ext) : NULL;
+    }
     if (!reforged.data) return NULL;
     FOR_LOOP(i, sizeof(ends) / sizeof(*ends)) table |= !strcasecmp(ext, ends[i]);
     FOR_LOOP(i, sizeof(ui) / sizeof(*ui)) shown |= !shown && !strncasecmp(name + 3, ui[i], 9);

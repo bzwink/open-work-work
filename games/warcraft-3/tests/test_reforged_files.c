@@ -108,6 +108,20 @@ TEST(reforged_files, off_leaves_every_file_classic) {
     T_NULL(Reforged_OpenFile("_hd\\Textures\\Footman.tif"));
 }
 
+/* The game goes on with classic art, and the server lays out the classic HUD. */
+TEST(reforged_files, a_missing_install_stays_classic) {
+    PATHSTR dir;
+    snprintf(dir, sizeof(dir), "%s", Cvar_String("fs_reforged_dir", ""));
+    Cvar_Set("fs_reforged_dir", "build/tests/no-install"), Cvar_Set("fs_reforged", "1");
+    Cvar_Set("cl_reforged_hud", "1");
+    Reforged_Apply("");
+    T_ASSERT(!Reforged_Active());
+    T_STREQ(Cvar_String("cl_reforged_hud", ""), "0");
+    Cvar_Set("fs_reforged", "0"), Cvar_Set("fs_reforged_dir", dir);
+    Reforged_Apply("Maps\\Campaign\\Human02.w3m");
+    T_ASSERT(!Reforged_Active());
+}
+
 /* Only a map of Reforged's campaign may get its tables, and not while the setting is off. */
 TEST(reforged_files, a_classic_map_reads_classic_tables) {
     Reforged_SetMap("Maps\\Campaign\\Human02.w3m");

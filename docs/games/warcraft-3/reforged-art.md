@@ -10,8 +10,10 @@ written out, to temporary files that go when it ends, as a classic movie inside 
 
 ## The setting
 
-**Reforged Graphics (after a restart)** under Options, Image Quality sets `fs_reforged`. The renderer loads a model
-once, so a change shows from the next start. `fs_reforged_dir` names the folder of the install, the one with
+**Reforged Graphics (from the next map)** under Options, Image Quality sets `fs_reforged`. `Reforged_Apply` takes a
+change over in the main menu, and before a map or a save loads. It leaves the setting alone between two missions of
+Reforged's, which only the install has. When the new session begins the renderer drops what it loaded under the other
+setting (`R_TakeArtSetting`). The pictures stay in memory until the game ends. `fs_reforged_dir` names the folder of the install, the one with
 `.build.info` in it. It starts as `/Applications/Warcraft III` on a Mac and `C:\Program Files (x86)\Warcraft III` on
 Windows. On Linux it is empty and the player sets it. An install that cannot be opened is logged once and the game stays
 classic.

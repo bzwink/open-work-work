@@ -722,6 +722,7 @@ void SV_Map(cstring_t mapFilename) {
         return;
     }
     fprintf(stderr, "Server initialization (loopback/local map).\n");
+    Reforged_Apply(mapFilename);
 #ifndef TOOL_COMMON_NO_MPQ
     FS_SetMapContainer(mapFilename); /* a campaign's map sees the campaign's files under its own */
 #endif

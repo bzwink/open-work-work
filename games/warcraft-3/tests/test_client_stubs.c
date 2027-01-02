@@ -449,3 +449,4 @@ handle_t FS_ReadFile(cstring_t filename, uint32_t *size) {
 void FS_FreeFile(void *buf) { (void)buf; }
 
 void Reforged_SetMap(cstring_t name) { (void)name; }
+void Reforged_Apply(cstring_t map) { (void)map; }

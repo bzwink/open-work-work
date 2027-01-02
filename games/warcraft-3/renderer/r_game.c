@@ -876,6 +876,25 @@ static void R_W3ClearEventWarnings(void) {
     event_warning_overflow_logged = false;
 }
 
+/* The art that stays loaded from map to map. */
+static void R_W3LoadArt(void) {
+    FS_SLKFreeIndex(&g_cliff_idx);
+    FS_SLKFreeRows(cliff_schema, g_cliff_rows, g_cliff_count, sizeof(w3CliffType_t));
+    /* Reforged's rows are the classic ones, each naming pictures of its own. */
+    g_cliff_count = ri.LoadSlk(R_ReforgedArt() ? BZ_REFORGED_PREFIX "TerrainArt\\CliffTypes.slk" : "TerrainArt\\CliffTypes.slk", cliff_schema, (void **)&g_cliff_rows, sizeof(w3CliffType_t));
+    if (!g_cliff_count) fprintf(stderr, "Renderer: failed to load TerrainArt\\CliffTypes.slk\n");
+    FS_SLKBuildIndex(&g_cliff_idx, g_cliff_rows, g_cliff_count, sizeof(w3CliffType_t));
+    FOR_LOOP(i, NUM_SELECTION_CIRCLES) tr.texture[TEX_SELECTION_CIRCLE+i] = R_LoadPlainArt(selCirclesNames[i]);
+}
+
+void R_ReloadGameArt(void) {
+    FOR_LOOP(i, wc3_attachment_model_count) R_ReleaseRegisteredModel(wc3_attachment_models[i].model);
+    wc3_attachment_model_count = 0;
+    if (cursor_model) R_ReleaseModel(cursor_model);
+    cursor_model = NULL, cursor_active_model = NULL, cursor_load_attempted = false, cursor_anim = NULL;
+    R_W3LoadArt();
+}
+
 void R_LoadAssets(void) {
     FOR_LOOP(i, MODEL_COUNT) {
         tr.model[i] = R_LoadModel(modelNames[i]);
@@ -885,12 +904,6 @@ void R_LoadAssets(void) {
     g_terrain_count = ri.LoadSlk("TerrainArt\\Terrain.slk", terrain_schema, (void **)&g_terrain_rows, sizeof(w3TerrainArt_t));
     if (!g_terrain_count) fprintf(stderr, "Renderer: failed to load TerrainArt\\Terrain.slk\n");
     FS_SLKBuildIndex(&g_terrain_idx, g_terrain_rows, g_terrain_count, sizeof(w3TerrainArt_t));
-    FS_SLKFreeIndex(&g_cliff_idx);
-    FS_SLKFreeRows(cliff_schema, g_cliff_rows, g_cliff_count, sizeof(w3CliffType_t));
-    /* Reforged's rows are the classic ones, each naming pictures of its own. */
-    g_cliff_count = ri.LoadSlk(R_ReforgedArt() ? BZ_REFORGED_PREFIX "TerrainArt\\CliffTypes.slk" : "TerrainArt\\CliffTypes.slk", cliff_schema, (void **)&g_cliff_rows, sizeof(w3CliffType_t));
-    if (!g_cliff_count) fprintf(stderr, "Renderer: failed to load TerrainArt\\CliffTypes.slk\n");
-    FS_SLKBuildIndex(&g_cliff_idx, g_cliff_rows, g_cliff_count, sizeof(w3CliffType_t));
     FS_SLKFreeRows(anim_lookup_schema, anim_lookup_rows, anim_lookup_count, sizeof(wc3AnimLookup_t));
     FS_SLKFreeRows(anim_sound_schema, anim_sound_rows, anim_sound_count, sizeof(wc3AnimSound_t));
     anim_lookup_rows = NULL; anim_lookup_count = 0;
@@ -909,9 +922,7 @@ void R_LoadAssets(void) {
     R_W3LoadUnitSlopeData();
     memset(event_state, 0, sizeof(event_state));
 
-    FOR_LOOP(i, NUM_SELECTION_CIRCLES) {
-        tr.texture[TEX_SELECTION_CIRCLE+i] = R_LoadPlainArt(selCirclesNames[i]);
-    }
+    R_W3LoadArt();
     R_W3LoadMiscColors();
     FOR_LOOP(team, MAX_TEAMS) {
         PATHSTR glowFilename, colorFilename;

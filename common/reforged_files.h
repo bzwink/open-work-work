@@ -18,8 +18,11 @@
 #define BZ_REFORGED_DIR "" /* no usual place: the player names it */
 #endif
 
-/* The setting is on and the install opens. */
+/* The setting was on when it was last taken over, and the install opens. */
 bool Reforged_Active(void);
+/* Takes the setting over: at the start, in the main menu, and before `map` ("" for none) loads, except between two
+ * missions of Reforged's. What is drawn follows with the session (R_TakeArtSetting). */
+void Reforged_Apply(cstring_t map);
 /* A model of this name may have a stand-in: any but the interface's. Inline, for the renderer is a library of its own. */
 static inline bool Reforged_HasStandIn(cstring_t name) { return strncasecmp(name, "UI\\", 3) && strncasecmp(name, "UI/", 3); }
 /* The file of a prefixed name as an open file, or NULL. Any thread; the caller closes it as any archive member. */
