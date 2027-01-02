@@ -89,3 +89,65 @@ TEST(menu_edit_scroll, a_long_text_is_cut_at_the_box_and_follows_the_caret) {
     Cmd_ExecuteString("menu_ingame");
     mi = saved;
 }
+
+static char mes_ime_comp[64], mes_ime_drawn[256];
+static rect_t mes_ime_rect;
+static bool mes_ime_rect_set;
+static cstring_t mes_get_ime(void) { return mes_ime_comp; }
+static void mes_set_text_input(bool active, rect_t const *rect) {
+    if (active && rect) mes_ime_rect = *rect, mes_ime_rect_set = true;
+}
+static void mes_draw_ime_text(drawText_t const *dt) {
+    if (!dt || !dt->text) return;
+    if (!strcmp(dt->text, "|")) mes_caret = *dt;
+    else if (!strncmp(dt->text, "\xe9\xad\x94", 3)) strlcpy(mes_ime_drawn, dt->text, sizeof(mes_ime_drawn));
+}
+
+TEST(menu_edit_scroll, ime_composition_and_utf8_click_caret) {
+    menuImport_t saved = mi;
+    rect_t box, r1;
+    test_glue_setup();
+    mes_renderer = *mi.GetRenderer(), mi.GetRenderer = mes_get_renderer;
+    mes_renderer.GetTextSize = mes_text_size;
+    mes_renderer.DrawText = mes_draw_ime_text, mes_renderer.DrawImageEx = mes_draw_image;
+    mi.ImeComposition = mes_get_ime;
+    mi.SetTextInput = mes_set_text_input;
+    Cmd_ExecuteString("menu_multiplayer");
+    test_glue_tick(1000);
+    frameDef_t *edit = UI_FindFrame("PlayerNameEditBox");
+    T_ASSERT(edit && UI_FrameLaidOutRect(edit, &box));
+    edit->Edit.MaxChars = 60;
+    box.x += edit->Edit.BorderSize + edit->Edit.TextOffset.x, box.w -= edit->Edit.BorderSize * 2.0f;
+    UI_SetEditValue(edit, "");
+    UI_SetEditFocus(edit);
+    UI_EditTextInput("\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89");
+    /* Clicking across 3-byte CJK chars never lands on a UTF-8 continuation byte (caret byte offset % 3 == 0). */
+    mes_ime_comp[0] = '\0';
+    FOR_LOOP(step, 12) {
+        float const click_x = box.x + (float)step * MES_LETTER;
+        edit->event_handler(edit, MENU_MOUSE_DOWN, click_x, box.y, 1);
+        UI_EditDragEvent(MENU_MOUSE_UP, click_x, 1, 0);
+        mes_caret = (drawText_t){ 0 };
+        UI_DrawFrame(UI_FindFrame("LocalMultiplayerJoin"));
+        int const caret_bytes = (int)lroundf((mes_caret.rect.x - box.x) / MES_LETTER);
+        T_ASSERT(caret_bytes >= 0 && caret_bytes <= 9 && (caret_bytes % 3) == 0);
+    }
+    /* Move caret back to start then end so the cached IME rect refreshes, then check inline composition. */
+    M_GetAPI(mi).KeyEvent(K_HOME, 0, true, 0);
+    UI_DrawFrame(UI_FindFrame("LocalMultiplayerJoin"));
+    M_GetAPI(mi).KeyEvent(K_END, 0, true, 0);
+    mes_ime_comp[0] = '\0'; mes_ime_drawn[0] = '\0'; mes_ime_rect_set = false;
+    UI_DrawFrame(UI_FindFrame("LocalMultiplayerJoin"));
+    T_STREQ(mes_ime_drawn, "\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89");
+    T_ASSERT(mes_ime_rect_set);
+    r1 = mes_ime_rect;
+    strlcpy(mes_ime_comp, "ba'ba", sizeof(mes_ime_comp));
+    mes_ime_rect_set = false;
+    UI_DrawFrame(UI_FindFrame("LocalMultiplayerJoin"));
+    T_STREQ(mes_ime_drawn, "\xe9\xad\x94\xe5\x85\xbd\xe4\xba\x89[ba'ba]");
+    T_ASSERT(mes_ime_rect_set && mes_ime_rect.x > r1.x);
+    mes_ime_comp[0] = '\0';
+    UI_ClearEditFocus();
+    Cmd_ExecuteString("menu_ingame");
+    mi = saved;
+}
