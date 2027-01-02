@@ -2,6 +2,8 @@
 #define UI_CONTROL_EDITBOX_H
 
 static float edit_scroll; /* how far left of its box the focused box's text stands (M_TextInput_Scroll) */
+static rect_t edit_ime_rect;
+static bool edit_ime_rect_valid;
 
 static frameDef_t *UI_CreateEditTextFrame(frameDef_t *frame) {
     frameDef_t *text_frame;
@@ -109,13 +111,16 @@ static void UI_FocusEdit(frameDef_t *frame) {
         active_ti.max_chars = 0;
         active_ti.cursor = 0;
         active_ti.anchor = 0;
+        edit_ime_rect_valid = false;
         if (was) mi.SetTextInput(false, NULL);
         return;
     }
     if (active_edit != frame) {
+        if (active_edit && mi.SetTextInput) mi.SetTextInput(false, NULL);
         frameDef_t *text_frame = UI_EditTextFrame(frame);
         active_edit = frame;
         edit_scroll = 0.0f;
+        edit_ime_rect_valid = false;
         active_ti.text = text_frame ? text_frame->TextStorage : NULL;
         active_ti.size = text_frame ? sizeof(text_frame->TextStorage) : 0;
         active_ti.max_chars = UI_EditMaxChars(frame);
@@ -191,10 +196,13 @@ static uint32_t UI_EditCursorAt(frameDef_t const *frame, float x) {
     rect_t const inner = UI_EditInner(frame, rect);
     drawText_t const style = UI_EditStyle(frame, text_frame, &inner);
     if (!style.font) return len;
-    for (uint32_t n = 1; n <= len; ++n) {
-        float const width = M_TextInput_Width(renderer, &style, text, n);
-        if (x - style.rect.x < (previous + width) * 0.5f) return n - 1;
+    uint32_t prev = 0;
+    while (prev < len) {
+        uint32_t const next = (uint32_t)M_TextInput_Utf8Next(text, len, prev);
+        float const width = M_TextInput_Width(renderer, &style, text, next);
+        if (x - style.rect.x < (previous + width) * 0.5f) return prev;
         previous = width;
+        prev = next;
     }
     return len;
 }
@@ -215,6 +223,11 @@ static void UI_DrawEditBox(frameDef_t const *frame, rect_t const *rect) {
     rect_t const inner = UI_EditInner(frame, rect);
     cstring_t const text = UI_EditText(frame);
     bool const focused = active_edit == frame;
+    char display_buf[1024];
+    uint32_t draw_cursor = active_ti.cursor;
+    cstring_t const comp = focused && mi.ImeComposition ? mi.ImeComposition() : "";
+    cstring_t const drawn = focused ? M_TextInput_ComposeDisplay(text, active_ti.cursor, comp,
+                                                                 display_buf, sizeof(display_buf), &draw_cursor) : text;
     drawText_t style, words;
 
     UI_DrawBackdropWithColor(backdrop, rect, frame->Color);
@@ -225,9 +238,29 @@ static void UI_DrawEditBox(frameDef_t const *frame, rect_t const *rect) {
     if (!style.font) return;
     /* The text is cut at the box and follows the caret. A long one ran on out of the box, over the map list (#2938). */
     if (focused) {
-        edit_scroll = M_TextInput_Scroll(edit_scroll, M_TextInput_Width(renderer, &style, text, active_ti.cursor),
+        edit_scroll = M_TextInput_Scroll(edit_scroll, M_TextInput_Width(renderer, &style, drawn, draw_cursor),
                                          inner.w - M_TextInput_Width(renderer, &style, "|", 1));
         style = UI_EditStyle(frame, text_frame, &inner);
+        if (mi.SetTextInput) {
+            size2_t const win = renderer && renderer->GetWindowSize ? renderer->GetWindowSize() : MAKE(size2_t, 0, 0);
+            rect_t const scene = UI_GetSceneRect();
+            if (win.width && win.height && scene.w > 0.0f && scene.h > 0.0f) {
+                float const caret_x = MIN(inner.x + inner.w,
+                                          MAX(inner.x, style.rect.x + M_TextInput_Width(renderer, &style, drawn, draw_cursor)));
+                float const sx = (float)win.width / scene.w, sy = (float)win.height / scene.h;
+                rect_t const px = {
+                    (caret_x - scene.x) * sx, (inner.y - scene.y) * sy,
+                    MAX(16.0f, MAX(0.0f, inner.x + inner.w - caret_x) * sx), MAX(1.0f, inner.h * sy),
+                };
+                if (!edit_ime_rect_valid ||
+                    fabsf(edit_ime_rect.x - px.x) > 0.5f || fabsf(edit_ime_rect.y - px.y) > 0.5f ||
+                    fabsf(edit_ime_rect.w - px.w) > 0.5f || fabsf(edit_ime_rect.h - px.h) > 0.5f) {
+                    edit_ime_rect = px;
+                    edit_ime_rect_valid = true;
+                    mi.SetTextInput(true, &px);
+                }
+            }
+        }
     }
 
     /* Paint selected text before glyphs and the caret; the default is grey. */
@@ -246,15 +279,16 @@ static void UI_DrawEditBox(frameDef_t const *frame, rect_t const *rect) {
      * account boxes) set no FontJustificationH, which parses as centre, yet 1.29.2 draws "ref" at the box's left. The
      * selection and caret here measure from the left too. */
     words = UI_FrameText(text_frame, &style.rect);
+    words.text = drawn;
     words.halign = FONT_JUSTIFYLEFT, words.flags = DRAW_CLIP, words.clip = inner;
-    if (text[0]) renderer->DrawText(&words);
+    if (drawn[0]) renderer->DrawText(&words);
     /* A box without a label says what it is for while it is empty (the map lists' search box, map_filter.c). */
     if (frame->Edit.Placeholder[0] && !focused && !text[0]) {
         words = style, words.text = frame->Edit.Placeholder, words.color = Theme_HintTextColor();
         renderer->DrawText(&words);
     }
     if (focused)
-        M_DrawTextInputCursor(renderer, &style, text, active_ti.cursor,
+        M_DrawTextInputCursor(renderer, &style, drawn, draw_cursor,
                               frame->Edit.CursorColor.a ? frame->Edit.CursorColor : COLOR32_WHITE);
 }
 

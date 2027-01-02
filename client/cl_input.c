@@ -2581,6 +2581,11 @@ static void CL_ChatOpen(uint32_t mode);
 static void CL_ChatClose(bool send);
 static void CL_ChatTextInput(cstring_t text);
 static void CL_ChatKey(SDL_Keycode sym);
+static char ime_comp[128]; /* active SDL_TEXTEDITING pre-edit UTF-8 string; cleared on commit or blur */
+static rect_t cl_ime_rect;
+static bool cl_ime_rect_valid;
+static bool CL_ImeEditKey(SDL_Keycode sym);
+static bool CL_ImeTextInputFocused(void);
 
 /* SDL owns the authoritative window/display transition state.  Notify the
  * renderer only on events that can change the OpenGL drawable so it can
@@ -2600,6 +2605,7 @@ static bool CL_WindowEvent(SDL_WindowEvent const *event) {
             /* SDL may not deliver key-up events for held keys after focus is
              * lost. The server ignores this unless a Shift build chain exists. */
             CL_SendOrderQueueRelease();
+            CL_ImeClear();
             input.focus = false;
             CL_ResetInput();
             FOR_LOOP(i, sizeof(mouse_button_keys) / sizeof(*mouse_button_keys)) {
@@ -2620,6 +2626,7 @@ static bool CL_WindowEvent(SDL_WindowEvent const *event) {
 #if SDL_VERSION_ATLEAST(2, 0, 18)
         case SDL_WINDOWEVENT_DISPLAY_CHANGED:
 #endif
+            cl_ime_rect_valid = false;
             re.WindowChanged();
             /* Mouse events later in this poll pass hit-test against the canvas; resolve it before them. */
             CL_CanvasWindowChanged();
@@ -2817,13 +2824,20 @@ static void CL_InputEvents(int (*poll_event)(SDL_Event *)) {
         }
         
         switch(event.type) {
+            case SDL_TEXTEDITING:
+                if (CL_ImeTextInputFocused()) strlcpy(ime_comp, event.edit.text, sizeof(ime_comp));
+                else CL_ImeClear();
+                break;
             case SDL_TEXTINPUT:
+                CL_ImeClear();
                 if (cls.key_dest == key_message) CL_ChatTextInput(event.text.text);
                 else if (cls.key_dest == key_console) CON_TextInput(event.text.text);
                 else if (CL_MenuActive() && cls.key_dest == key_menu) menu.TextInput(event.text.text);
                 else if (cls.state == ca_active && cls.key_dest == key_game) CL_WindowTextInput(event.text.text);
                 break;
             case SDL_KEYDOWN:
+                /* While an IME composition is active, let the OS IME own commit/cancel/navigation keys. */
+                if (CL_ImeComposing() && CL_ImeEditKey(event.key.keysym.sym) && CL_ImeTextInputFocused()) break;
                 if (cls.key_dest == key_message) {
                     if (cls.state != ca_active) CL_ChatClose(false);
                     else CL_ChatKey(event.key.keysym.sym);
@@ -2969,15 +2983,35 @@ static uint32_t chat_mode;
 bool CL_ChatActive(void) { return cls.key_dest == key_message; }
 cstring_t CL_ChatText(void) { return chat_text; }
 uint32_t CL_ChatMode(void) { return chat_mode; }
+cstring_t CL_ImeComposition(void) { return ime_comp; }
+bool CL_ImeComposing(void) { return ime_comp[0] != '\0'; }
+void CL_ImeClear(void) { ime_comp[0] = '\0'; }
 
 static void CL_SetSDLTextInput(bool enabled);
 static void CL_SetSDLTextInputRect(rect_t const *rect);
 static bool cl_menu_text_input;
 
+static bool CL_ImeEditKey(SDL_Keycode sym) {
+    return sym == SDLK_RETURN || sym == SDLK_KP_ENTER || sym == SDLK_ESCAPE ||
+           sym == SDLK_BACKSPACE || sym == SDLK_DELETE || sym == SDLK_TAB ||
+           sym == SDLK_PAGEUP || sym == SDLK_PAGEDOWN ||
+           sym == SDLK_LEFT || sym == SDLK_RIGHT || sym == SDLK_UP || sym == SDLK_DOWN ||
+           sym == SDLK_HOME || sym == SDLK_END;
+}
+
+static bool CL_ImeTextInputFocused(void) {
+    return cls.key_dest == key_message || cls.key_dest == key_console ||
+           (CL_MenuActive() && cls.key_dest == key_menu && cl_menu_text_input) ||
+           (cls.state == ca_active && cls.key_dest == key_game && CL_WindowTextInputActive());
+}
+
 static void CL_ChatOpen(uint32_t mode) {
     size2_t const win = CL_Canvas()->window;
-    rect_t const bar = { 0.0f, (float)win.height * 0.85f, (float)win.width, (float)win.height * 0.15f };
+    /* Default near the authored mid-screen chat bar; SCR_LayoutDrawString refines to exact caret pixels. */
+    rect_t const bar = { (float)win.width * 0.24f, (float)win.height * 0.46f,
+                         (float)win.width * 0.52f, MAX(24.0f, (float)win.height * 0.045f) };
     chat_text[0] = '\0';
+    CL_ImeClear();
     chat_mode = mode;
     cls.key_dest = key_message;
     CL_SetSDLTextInputRect(&bar);
@@ -2999,6 +3033,7 @@ static void CL_ChatClose(bool send) {
         SZ_Printf(&cls.netchan.message, "%s %s", chat_mode ? "say_all" : "say", chat_text);
     }
     chat_text[0] = '\0';
+    CL_ImeClear();
     cls.key_dest = key_game;
     CL_SetSDLTextInput(CL_WindowTextInputActive());
 }
@@ -3007,6 +3042,7 @@ static void CL_ChatClose(bool send) {
  * chat_text and key_message active into a fresh match). */
 void CL_ChatReset(void) {
     chat_text[0] = '\0';
+    CL_ImeClear();
     chat_mode = 0;
     if (cls.key_dest == key_message) {
         cls.key_dest = key_game;
@@ -3020,6 +3056,11 @@ static void CL_ChatTextInput(cstring_t text) {
         /* Keep printable quotes and spaces intact as retail does (#2760); only reject line breaks. */
         if (*text == '\n' || *text == '\r') continue;
         chat_text[used++] = *text;
+    }
+    /* Drop any incomplete trailing UTF-8 sequence if capacity stopped mid-codepoint. */
+    if (text && *text && ((unsigned char)*text & 0xC0) == 0x80) {
+        while (used && ((unsigned char)chat_text[used - 1] & 0xC0) == 0x80) used--;
+        if (used) used--;
     }
     chat_text[used] = '\0';
 }
@@ -3039,10 +3080,46 @@ static void CL_ChatKey(SDL_Keycode sym) {
     }
 }
 
-static void CL_SetSDLTextInputRect(rect_t const *rect) {
-    if (!rect || rect->w <= 0.0f || rect->h <= 0.0f) return;
-    SDL_Rect r = { (int)rect->x, (int)rect->y, (int)rect->w, (int)rect->h };
+/* Cache the last pixel rect handed to SDL so drawing frames do not spam platform IME updates. */
+void CL_SetTextInputRect(rect_t const *px) {
+    if (!px || px->w <= 0.0f || px->h <= 0.0f) return;
+    size2_t const win = CL_Canvas()->window;
+    float x = px->x, y = px->y, w = MAX(1.0f, px->w), h = MAX(1.0f, px->h);
+    if (win.width > 0) x = MIN(MAX(0.0f, x), (float)(win.width - 1));
+    if (win.height > 0) y = MIN(MAX(0.0f, y), (float)(win.height - 1));
+    SDL_Rect r = { (int)roundf(x), (int)roundf(y), (int)roundf(w), (int)roundf(h) };
+    if (cl_ime_rect_valid &&
+        (int)cl_ime_rect.x == r.x && (int)cl_ime_rect.y == r.y &&
+        (int)cl_ime_rect.w == r.w && (int)cl_ime_rect.h == r.h) return;
+    cl_ime_rect = (rect_t){ (float)r.x, (float)r.y, (float)r.w, (float)r.h };
+    cl_ime_rect_valid = true;
     SDL_SetTextInputRect(&r);
+}
+
+/* Map a UI-scene edit rect and caret X into window pixels for native IME candidate anchoring. */
+void CL_SetTextInputSceneRect(rect_t const *scene_rect, float caret_x) {
+    uiCanvas_t const *canvas = CL_Canvas();
+    if (!scene_rect || scene_rect->w <= 0.0f || scene_rect->h <= 0.0f) return;
+    if (!canvas || !canvas->window.width || !canvas->window.height ||
+        canvas->scene.w <= 0.0f || canvas->scene.h <= 0.0f) return;
+    float const sx = (float)canvas->window.width / canvas->scene.w;
+    float const sy = (float)canvas->window.height / canvas->scene.h;
+    rect_t const px = {
+        (caret_x - canvas->scene.x) * sx,
+        (scene_rect->y - canvas->scene.y) * sy,
+        MAX(16.0f, MAX(0.0f, scene_rect->x + scene_rect->w - caret_x) * sx),
+        MAX(1.0f, scene_rect->h * sy),
+    };
+    CL_SetTextInputRect(&px);
+}
+
+bool CL_GetTextInputRect(rect_t *out) {
+    if (out) *out = cl_ime_rect;
+    return cl_ime_rect_valid;
+}
+
+static void CL_SetSDLTextInputRect(rect_t const *rect) {
+    CL_SetTextInputRect(rect);
 }
 
 static void CL_SetSDLTextInput(bool enabled) {
@@ -3051,8 +3128,10 @@ static void CL_SetSDLTextInput(bool enabled) {
      * composition on platforms that use it. */
     if (enabled) {
         if (!SDL_IsTextInputActive()) SDL_StartTextInput();
-    } else if (SDL_IsTextInputActive()) {
-        SDL_StopTextInput();
+    } else {
+        CL_ImeClear();
+        cl_ime_rect_valid = false;
+        if (SDL_IsTextInputActive()) SDL_StopTextInput();
     }
 }
 
@@ -4103,6 +4182,124 @@ TEST(client_input, clear_state_resets_open_chat_buffer) {
     re.RegisterMap = old_reg;
     cls.state = old_state;
     cls.key_dest = old_dest;
+}
+
+static SDL_Event test_ime_queue[16];
+static uint32_t test_ime_queue_pos, test_ime_queue_len;
+static int CL_TestImePoll(SDL_Event *event) {
+    if (test_ime_queue_pos >= test_ime_queue_len) return 0;
+    *event = test_ime_queue[test_ime_queue_pos++];
+    return 1;
+}
+
+TEST(client_input, ime_composition_displays_guards_keys_and_clears_on_commit) {
+    struct client_static old_cls = cls;
+    uiFrame_t const prompt = { .stat = UI_STAT_CLIENT_MESSAGE_TEXT, .text = "Message: " };
+    cls.state = ca_active; cls.key_dest = key_game;
+    CL_ChatOpen(0);
+    CL_ChatTextInput("\xe5\xbf\xab\xe6\x8e\xa8");
+    strlcpy(ime_comp, "zhong'lu", sizeof(ime_comp));
+    T_ASSERT(CL_ImeComposing());
+    T_STREQ(SCR_GetStringValue(&prompt), "Message: \xe5\xbf\xab\xe6\x8e\xa8[zhong'lu]_");
+    T_ASSERT(CL_ImeEditKey(SDLK_RETURN));
+    T_ASSERT(CL_ImeEditKey(SDLK_ESCAPE));
+    T_ASSERT(CL_ImeEditKey(SDLK_BACKSPACE));
+    T_ASSERT(CL_ImeEditKey(SDLK_TAB));
+    T_ASSERT(CL_ImeEditKey(SDLK_PAGEUP));
+    T_ASSERT(CL_ImeEditKey(SDLK_PAGEDOWN));
+    T_ASSERT(CL_ImeTextInputFocused());
+    CL_ImeClear();
+    CL_ChatTextInput("\xe4\xb8\xad\xe8\xb7\xaf");
+    T_ASSERT(!CL_ImeComposing());
+    T_STREQ(SCR_GetStringValue(&prompt), "Message: \xe5\xbf\xab\xe6\x8e\xa8\xe4\xb8\xad\xe8\xb7\xaf_");
+    CL_ChatClose(false);
+    cls = old_cls;
+}
+
+TEST(client_input, ime_events_guard_keys_commit_and_clear_on_focus_loss) {
+    struct client_static old_cls = cls;
+    __typeof__(input) old_input = input;
+    cls.state = ca_active; cls.key_dest = key_game;
+    input.focus = true;
+    CL_ChatOpen(0);
+    SDL_Event seq[] = {
+        { .edit = { .type = SDL_TEXTEDITING, .text = "mo'shou" } },
+        { .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_RETURN } } },
+        { .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_ESCAPE } } },
+        { .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_BACKSPACE } } },
+        { .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_TAB } } },
+        { .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_PAGEUP } } },
+        { .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_PAGEDOWN } } },
+    };
+    memcpy(test_ime_queue, seq, sizeof(seq));
+    test_ime_queue_pos = 0; test_ime_queue_len = sizeof(seq) / sizeof(seq[0]);
+    CL_InputEvents(CL_TestImePoll);
+    /* Every IME control key was swallowed: chat stays open with pre-edit intact. */
+    T_ASSERT(CL_ChatActive());
+    T_STREQ(CL_ImeComposition(), "mo'shou");
+
+    SDL_Event commit[] = {
+        { .text = { .type = SDL_TEXTINPUT, .text = "\xe9\xad\x94\xe5\x85\xbd" } },
+    };
+    memcpy(test_ime_queue, commit, sizeof(commit));
+    test_ime_queue_pos = 0; test_ime_queue_len = 1;
+    CL_InputEvents(CL_TestImePoll);
+    T_ASSERT(!CL_ImeComposing());
+    T_STREQ(CL_ChatText(), "\xe9\xad\x94\xe5\x85\xbd");
+
+    /* Focus loss clears any lingering composition string. */
+    SDL_Event blur[] = {
+        { .edit = { .type = SDL_TEXTEDITING, .text = "zheng" } },
+        { .window = { .type = SDL_WINDOWEVENT, .event = SDL_WINDOWEVENT_FOCUS_LOST } },
+    };
+    memcpy(test_ime_queue, blur, sizeof(blur));
+    test_ime_queue_pos = 0; test_ime_queue_len = 2;
+    CL_InputEvents(CL_TestImePoll);
+    T_ASSERT(!CL_ImeComposing());
+
+    /* Outside any focused text input, SDL_TEXTEDITING must not linger. */
+    CL_ChatClose(false);
+    SDL_Event unfocused[] = {
+        { .edit = { .type = SDL_TEXTEDITING, .text = "ignored" } },
+    };
+    memcpy(test_ime_queue, unfocused, sizeof(unfocused));
+    test_ime_queue_pos = 0; test_ime_queue_len = 1;
+    CL_InputEvents(CL_TestImePoll);
+    T_ASSERT(!CL_ImeComposing());
+    input = old_input;
+    cls = old_cls;
+}
+
+TEST(client_input, chat_utf8_truncation_and_scene_rect) {
+    struct client_static old_cls = cls;
+    refExport_t saved_re = re;
+    rect_t rect = { 0 };
+    cls.state = ca_active; cls.key_dest = key_game;
+    re.GetWindowSize = CL_TestWindowSize;
+    re.SetUIScene = CL_TestInputScene;
+    CL_CanvasInit();
+    CL_ChatOpen(0);
+    /* Mid-screen default chat rect (not bottom strip y=0.85..1.0). */
+    T_ASSERT(CL_GetTextInputRect(&rect));
+    T_ASSERT(rect.y < (float)CL_Canvas()->window.height * 0.65f);
+    /* Fill 198 bytes of ASCII, then append a 3-byte CJK character: must stay at 198 bytes, never splitting UTF-8. */
+    char fill[199];
+    memset(fill, 'a', 198);
+    fill[198] = '\0';
+    CL_ChatTextInput(fill);
+    T_EQ((int)strlen(CL_ChatText()), 198);
+    CL_ChatTextInput("\xe9\xad\x94");
+    T_EQ((int)strlen(CL_ChatText()), 198);
+    /* Scene-to-pixel conversion tracks caret_x inside a widened scene. */
+    uiCanvas_t const *c = CL_Canvas();
+    rect_t const scene = { c->scene.x + 0.1f, c->scene.y + 0.2f, 0.4f, 0.05f };
+    CL_SetTextInputSceneRect(&scene, scene.x + 0.15f);
+    T_ASSERT(CL_GetTextInputRect(&rect));
+    T_FEQ(rect.x, roundf(0.25f * (float)c->window.width / c->scene.w), 1.0f);
+    T_FEQ(rect.y, roundf(0.2f * (float)c->window.height / c->scene.h), 1.0f);
+    CL_ChatClose(false);
+    re = saved_re;
+    cls = old_cls;
 }
 
 TEST(client_input, zoom_reset_returns_to_default_after_zooming_in) {
