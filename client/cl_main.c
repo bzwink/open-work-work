@@ -2033,6 +2033,7 @@ void CL_Init(void) {
         .MapSiteStatus = CL_MapSiteStatus,
         .MapSiteRow = CL_MapSiteRow,
         .SetTextInput = CL_SetMenuTextInput,
+        .ImeComposition = CL_ImeComposition,
     });
     
     cl_menu_life = CL_MENU_SUSPENDED;
