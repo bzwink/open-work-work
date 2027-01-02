@@ -206,6 +206,7 @@ typedef struct {
     bool (*MapSiteRow)(uint32_t index, menuMapSiteRow_t *out); /* One of its rows; false past the end. */
     /* Inform the client when a menu edit box gains/loses focus and where it sits in window pixels (Steam Deck OSK). */
     void (*SetTextInput)(bool active, rect_t const *rect);
+    cstring_t (*ImeComposition)(void); /* active SDL_TEXTEDITING pre-edit UTF-8 string, or "" */
 } menuImport_t;
 
 /* Function table exported by the menu library to the client. */
